@@ -1,0 +1,3 @@
+[submodule "tevm-monorepo"]
+	path = tevm-monorepo
+	url = https://github.com/evmts/tevm-monorepo.git
