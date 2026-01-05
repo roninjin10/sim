@@ -1,0 +1,219 @@
+ORIGINAL V0 PROMPTS USED TO GENERATE THIS UI:
+
+================================================================================
+V0 PROMPT — PAGE 1: CREATE / PASTE (/sim)
+================================================================================
+
+Design a high-polish MVP UI for a web app called "Tevm SimLinks" (Ethereum-only). Route: /sim.
+This is a developer-grade security tool, not a marketing landing page.
+
+CRITICAL CONSTRAINTS
+- NO chain picker anywhere. No chain dropdown. No chain switching controls.
+- The chain is implied by the host (eth.tevm.sh). Display it only as a non-interactive badge: "Ethereum Mainnet".
+- Use modern component styling (shadcn/ui + Tailwind + lucide icons). Make it feel like Linear/Vercel quality.
+
+VISUAL STYLE (important)
+- Use a dark, premium UI by default (near-black background), with subtle depth:
+  - Background: very dark with a faint radial gradient in the top-left + subtle grid/noise.
+  - Cards: slightly lighter than background, 1px border, soft shadow.
+  - Accent color: pick a single electric accent (cyan/blue/purple) used for primary CTA, focus rings, and highlights.
+- Typography: Inter/SF-like. Strong hierarchy but not oversized.
+- Spacing: tighter, "tool-like" density. No huge empty hero spacing.
+
+PAGE LAYOUT
+- Top bar (sticky, compact):
+  - Left: Tevm logo + "SimLinks"
+  - Next: a pill badge "Ethereum Mainnet" (not clickable)
+  - Right: text links "Docs", "How it works", "Privacy"
+  - Add a small theme toggle icon on far right (optional)
+
+- Main area: 2-column layout inside max-w-6xl container, vertically centered-ish but not overly tall.
+  - Left column (context + value props):
+    - H1: "Simulate any transaction locally."
+    - Subhead: "Paste a tx hash, JSON-RPC params, or calldata. We'll run Tevm in your browser and generate a shareable SimLink."
+    - 3 small feature bullets with icons:
+      - Shield icon: "Effects & approvals before signing"
+      - Link icon: "Shareable, reproducible SimLinks"
+      - Cpu icon: "Executed locally (Tevm). RPC only provides chain state."
+    - Below bullets: a small "Supported inputs" panel with 3 tiny cards:
+      - "Tx hash"
+      - "eth_sendTransaction params"
+      - "to + data (+ value)"
+
+  - Right column (primary action):
+    - A prominent card titled "New simulation"
+    - Top row inside card:
+      - Left: label "Paste transaction input"
+      - Right: small button "Paste from clipboard" with keyboard hint "⌘V"
+    - Large textarea (monospace) with placeholder examples (3 lines):
+      - "0x… tx hash"
+      - "{ "to": "0x…", "data": "0x…", "value": "0x0" }"
+      - "eth_sendTransaction params"
+    - Under textarea:
+      - Row of 3 example chips (small, tasteful, with icons):
+        - "Swap (tx hash)"
+        - "Approve + swap (RPC params)"
+        - "Calldata + to"
+    - Live parsing / detection strip (always visible, shows either "Waiting for input…" or parsed output):
+      - Use a compact sub-card with a title row:
+        - Left: "Detected fields"
+        - Right: small status pill: "Ready" (or "Incomplete")
+      - Show 4 rows with copy icons and good truncation:
+        - to: 0xE592427A0AEce92De3Edee1F18E0157C05861564
+        - data: 0x04e45aaf…9c2b
+        - value: 0.00 ETH
+        - from: unknown (muted) + helper text "Sender-dependent until you connect a wallet."
+      - Add a small info callout under rows:
+        - "Runs locally (Tevm). We never send your private keys anywhere."
+
+    - Primary action row (bottom of card):
+      - Big primary button: "Simulate locally"
+      - Secondary ghost: "Clear"
+      - Show microcopy under buttons: "Creates a shareable SimLink after simulation."
+
+- Below the main 2-column area, add a compact "Recent" section (mock):
+  - Title: "Recent simulations"
+  - 3 rows with:
+    - small status dot (green success / red revert)
+    - title (e.g. "Approve USDC", "Swap USDC→ETH")
+    - timestamp (e.g. "2m ago")
+    - a small "Open" button
+
+ADVANCED SETTINGS (but elegant)
+- In the main card, add a collapsible "Advanced" accordion with refined styling.
+- Inside Advanced:
+  - "Sender" row:
+    - button "Connect wallet"
+    - optional input "Custom sender address"
+  - "Context" row:
+    - toggle "Pin to block"
+    - if enabled input block number (mock 19,845,233)
+  - "RPC source" row:
+    - select: Auto / Alchemy / Infura / Custom
+    - custom shows URL input
+  - "Performance" segmented control:
+    - Quick (default)
+    - Deep trace
+
+ERROR STATES (mock them in UI)
+- If calldata is provided but missing "to", show a red inline callout:
+  - "Target address required to simulate calldata."
+- If tx hash not found on Ethereum, show:
+  - "Transaction not found on Ethereum Mainnet."
+
+Make the page look like a real product a designer shipped: strong visual hierarchy, tasteful accent, polished spacing, not bland.
+
+================================================================================
+V0 PROMPT — PAGE 2: RESULTS (/s/[cid])
+================================================================================
+
+Design a premium transaction simulation report page for "Tevm SimLinks" (Ethereum-only). Route: /s/[cid].
+This page shows a shareable simulation report with effects, approvals, warnings, and call details.
+
+CRITICAL CONSTRAINTS
+- NO chain picker anywhere.
+- Display chain only as a non-interactive badge "Ethereum Mainnet".
+- Make it feel like a real security review tool (clean, confident, dense).
+
+VISUAL STYLE
+- Dark premium UI, same design language as /sim.
+- Clear hierarchy: Outcome → Net effect → Approvals/Warn → Details.
+- Use a single accent color for interactive elements.
+
+STICKY TOP BAR
+- Left: back link "New simulation"
+- Center/left: Title (mock) "Swap USDC → ETH"
+- Under title: provenance line (small, muted):
+  - "Ethereum Mainnet · Block 19,845,233 · Executed locally (Tevm)"
+- Right actions:
+  - Primary button "Copy SimLink"
+  - Secondary "Copy tx JSON"
+  - Ghost "Download"
+  - Optional secondary "Connect wallet"
+
+ABOVE-THE-FOLD STATUS STRIP
+- A prominent status card with:
+  - Left: big status pill "Simulation: Success" (green) and small subtext "Locally verified"
+  - Middle: Gas used (est): 178,442
+  - Right: Max fee: ~0.0031 ETH
+- Include a compact "SimLink" field with copy icon:
+  - https://eth.tevm.sh/s/bafybeigdyr3...mockcid
+- Add a subtle "Digest match" line:
+  - "Artifact digest matches locally computed digest"
+
+PRIMARY SUMMARY GRID (polished)
+Create 3 cards in a grid (desktop), stacked on mobile:
+
+1) NET EFFECT (largest, featured)
+- Title: "Net effect"
+- Big two-line summary:
+  - "You send 250.00 USDC"
+  - "You receive 0.1432 ETH"
+- A compact delta list with +/-:
+  - USDC -250.00
+  - ETH +0.1432
+  - Fees -0.0031 ETH
+- Add small caption: "Estimated. Depends on sender balances/allowances."
+
+2) APPROVALS
+- Title: "Approvals"
+- Show one approval change row with badges:
+  - Token: USDC
+  - Spender: 0xE592…1564 (Uniswap Router)
+  - Change: 0 → Unlimited
+  - Badges: "Unlimited", "New spender"
+- Add a small "Explain" link button.
+
+3) WARNINGS
+- Title: "Warnings"
+- List 3 deterministic warnings with icons and severity chips:
+  - "Unlimited approval detected"
+  - "Delegatecall observed"
+  - "Touches 9 contracts"
+- Clicking a warning opens a right-side sheet with:
+  - What it means + evidence + recommendation (mock).
+
+DETAILS SECTION (tabs)
+Below the summary grid, add Tabs:
+- Calls (default)
+- Events
+- Raw
+
+CALLS TAB
+- Show a refined collapsible call tree with 8–12 nodes.
+- Each node row shows:
+  - Method (mock decoded): UniswapV3Router.exactInputSingle(...)
+  - Contract name + address truncated
+  - selector in muted text (0x04e45aaf)
+  - small pills on right: "gas 62k", "value 0"
+- Clicking a node opens a right-side sheet with:
+  - Function name + selector
+  - To address (copyable)
+  - Decoded inputs (mock JSON)
+  - Logs emitted under this call (mock)
+  - Internal calls count (mock)
+
+EVENTS TAB
+- Table of events (Transfer, Swap, Deposit) with:
+  - Event name
+  - Contract
+  - Short summary ("Transfer 250 USDC from 0x… to 0x…")
+  - View action
+
+RAW TAB
+- Two code blocks with copy:
+  1) Artifact (canonical JSON): chainId:1, atBlock:19845233, to, data, value
+  2) Simulation result (effects JSON): status, assetDeltas, approvalDeltas, riskFlags, callTree
+- Add a callout:
+  - "Different sender address can change results. Connect wallet to re-simulate as you."
+
+LOADING / ERROR STATES
+- Include a loading state at top with a 3-step progress indicator:
+  1) Loading artifact
+  2) Fetching chain state (RPC)
+  3) Executing locally (Tevm)
+- Skeletons for summary cards while loading.
+- Error state card:
+  - "Simulation failed" + reason (mock) + "Re-run" button.
+
+Make the layout feel like a real shipped product: dense but readable, strong contrast, excellent spacing, tasteful motion (optional).
