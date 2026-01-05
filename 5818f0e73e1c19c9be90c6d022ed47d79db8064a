@@ -1,0 +1,22 @@
+ORIGINAL PROMPT: Implement Playwright E2E Test Harness + Initial Tests (Astro)
+
+Task: Before building the full simulation engine, implement Playwright E2E tests and a deterministic mock mode so tests do not depend on real RPC, Tevm performance, or external networks.
+
+Key requirements implemented:
+- Playwright setup with pnpm test:e2e commands
+- webServer config building and running preview
+- Subdomain support: eth.localhost and base.localhost
+- Mock mode via PUBLIC_SIMLINKS_MOCK=1 env var
+- Mock fixtures in src/fixtures/mock-simulations.ts
+- data-testid attributes for stable selectors
+- Tests enforce NO chain picker constraint
+- 22 tests covering both pages
+
+Tests written:
+1. /sim renders and respects constraints
+2. Example chip populates input and parsed panel appears
+3. Error state: calldata missing 'to'
+4. Happy path: simulate → report page renders summary
+5. Copy SimLink copies correct URL (clipboard)
+6. Base host variant shows correct chain badge
+7. All tab switching and loading states
