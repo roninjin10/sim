@@ -19,11 +19,17 @@ export interface ChainConfig {
   };
 }
 
-// RPC URLs - using public endpoints for MVP
-// TODO: Move to proxy endpoint to hide API keys
+// Get Alchemy key from environment (VITE_ prefix for client-side access)
+const ALCHEMY_KEY = import.meta.env.VITE_ALCHEMY_KEY || '';
+
+// RPC URLs - using Alchemy if key available, otherwise public endpoints
 const RPC_URLS = {
-  ethereum: 'https://eth.llamarpc.com',
-  base: 'https://base.llamarpc.com',
+  ethereum: ALCHEMY_KEY
+    ? `https://eth-mainnet.g.alchemy.com/v2/${ALCHEMY_KEY}`
+    : 'https://eth.llamarpc.com',
+  base: ALCHEMY_KEY
+    ? `https://base-mainnet.g.alchemy.com/v2/${ALCHEMY_KEY}`
+    : 'https://base.llamarpc.com',
 } as const;
 
 export const CHAINS: Record<string, ChainConfig> = {

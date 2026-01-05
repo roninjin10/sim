@@ -147,8 +147,14 @@ test.describe('Base Host Variant', () => {
   test('Base host simulation works', async ({ page }) => {
     await page.goto('http://base.localhost:4321/sim');
 
+    // Wait for React hydration
+    await expect(page.getByTestId('simulator-island')).toHaveAttribute('data-hydrated', 'true', { timeout: 10000 });
+
     // Fill with swap example
     await page.getByTestId('example-chip-swap').click();
+
+    // Wait for input to be populated
+    await expect(page.getByTestId('tx-input')).not.toBeEmpty();
 
     // Click simulate
     await page.getByTestId('simulate-btn').click();

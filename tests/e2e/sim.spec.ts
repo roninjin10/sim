@@ -45,6 +45,9 @@ test.describe('/sim - Create/Paste Page', () => {
   });
 
   test('example chip populates input and shows parsed panel', async ({ page }) => {
+    // Wait for React hydration
+    await expect(page.getByTestId('simulator-island')).toHaveAttribute('data-hydrated', 'true', { timeout: 10000 });
+
     // Click swap example chip
     await page.getByTestId('example-chip-swap').click();
 
@@ -60,6 +63,9 @@ test.describe('/sim - Create/Paste Page', () => {
   });
 
   test('error state: shows error for calldata missing to address', async ({ page }) => {
+    // Wait for React hydration
+    await expect(page.getByTestId('simulator-island')).toHaveAttribute('data-hydrated', 'true', { timeout: 10000 });
+
     // Fill with just calldata (no "to" in JSON format, short enough to trigger error)
     await page.getByTestId('tx-input').fill('0xdeadbeef12345678');
 
@@ -69,6 +75,9 @@ test.describe('/sim - Create/Paste Page', () => {
   });
 
   test('clear button clears input and hides parsed panel', async ({ page }) => {
+    // Wait for React hydration
+    await expect(page.getByTestId('simulator-island')).toHaveAttribute('data-hydrated', 'true', { timeout: 10000 });
+
     // First populate with example
     await page.getByTestId('example-chip-swap').click();
     await expect(page.getByTestId('parsed-panel')).toBeVisible();
@@ -101,8 +110,14 @@ test.describe('/sim - Simulation Flow', () => {
   test('happy path: simulate navigates to report page', async ({ page }) => {
     await page.goto('/sim');
 
+    // Wait for React hydration
+    await expect(page.getByTestId('simulator-island')).toHaveAttribute('data-hydrated', 'true', { timeout: 10000 });
+
     // Fill with valid swap example
     await page.getByTestId('example-chip-swap').click();
+
+    // Wait for input to be populated
+    await expect(page.getByTestId('tx-input')).not.toBeEmpty();
 
     // Click simulate
     await page.getByTestId('simulate-btn').click();
@@ -118,8 +133,14 @@ test.describe('/sim - Simulation Flow', () => {
   test('simulate with approve example goes to approve results', async ({ page }) => {
     await page.goto('/sim');
 
+    // Wait for React hydration
+    await expect(page.getByTestId('simulator-island')).toHaveAttribute('data-hydrated', 'true', { timeout: 10000 });
+
     // Fill with approve example
     await page.getByTestId('example-chip-approve').click();
+
+    // Wait for input to be populated
+    await expect(page.getByTestId('tx-input')).not.toBeEmpty();
 
     // Click simulate
     await page.getByTestId('simulate-btn').click();
@@ -130,6 +151,9 @@ test.describe('/sim - Simulation Flow', () => {
 
   test('empty input shows error on simulate', async ({ page }) => {
     await page.goto('/sim');
+
+    // Wait for React hydration
+    await expect(page.getByTestId('simulator-island')).toHaveAttribute('data-hydrated', 'true', { timeout: 10000 });
 
     // Click simulate without input
     await page.getByTestId('simulate-btn').click();

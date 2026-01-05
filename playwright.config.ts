@@ -31,7 +31,7 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: 'pnpm build && pnpm preview --host 0.0.0.0 --port 4321',
+    command: 'pnpm dev --host 0.0.0.0 --port 4321',
     url: 'http://localhost:4321',
     reuseExistingServer: !process.env.CI,
     timeout: 120000,
