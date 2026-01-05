@@ -18,5 +18,13 @@ export default defineConfig({
     define: {
       'process.env': '{}',
     },
+    resolve: {
+      // Use react-dom/server.edge instead of react-dom/server.browser for React 19.
+      // Cloudflare Workers don't have MessageChannel API needed by server.browser.
+      // See: https://github.com/withastro/astro/issues/12824
+      alias: import.meta.env.PROD && {
+        'react-dom/server': 'react-dom/server.edge',
+      },
+    },
   },
 });
