@@ -1,13 +1,18 @@
 ---
 import '../styles/global.css';
 import Header from '../components/Header.astro';
+import { getChainFromHost } from '../fixtures/mock-simulations';
 
 interface Props {
   title: string;
   description?: string;
+  chainName?: string;
 }
 
-const { title, description = 'Simulate any Ethereum transaction locally with Tevm' } = Astro.props;
+const hostname = Astro.url.hostname;
+const chain = getChainFromHost(hostname);
+
+const { title, description = 'Simulate any Ethereum transaction locally with Tevm', chainName = chain.name } = Astro.props;
 ---
 
 <!DOCTYPE html>
@@ -23,7 +28,7 @@ const { title, description = 'Simulate any Ethereum transaction locally with Tev
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   </head>
   <body class="antialiased min-h-screen">
-    <Header />
+    <Header chainName={chainName} />
     <slot />
   </body>
 </html>

@@ -20,448 +20,472 @@ import {
   Zap,
   ExternalLink,
   Loader2,
-  XCircle
+  XCircle,
+  Circle
 } from 'lucide-astro';
+import { mockSimulations, getChainFromHost } from '../../fixtures/mock-simulations';
 
 export function getStaticPaths() {
-  return [
-    { params: { cid: 'bafybeigdyr3mockcid' } },
-  ];
+  return Object.keys(mockSimulations).map(cid => ({
+    params: { cid },
+  }));
 }
 
 const { cid } = Astro.params;
+const simulation = mockSimulations[cid];
+
+// Get chain from hostname
+const hostname = Astro.url.hostname;
+const chain = getChainFromHost(hostname);
+
+// Override chain name in simulation for display
+const chainName = chain.name;
+const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
+
+// Handle missing simulation
+if (!simulation) {
+  return Astro.redirect('/sim');
+}
 ---
 
-<BaseLayout title="Swap USDC  ETH">
+<BaseLayout title={simulation.title} chainName={chainName}>
   <main class="mx-auto max-w-6xl px-4 py-6">
-    <!-- Sticky Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border-subtle">
-      <div>
-        <a href="/sim" class="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-accent transition-colors mb-2">
-          <ArrowLeft class="w-4 h-4" />
-          New simulation
-        </a>
-        <h1 class="text-2xl font-bold text-text-primary">Swap USDC &rarr; ETH</h1>
-        <p class="text-sm text-text-muted mt-1">
-          Ethereum Mainnet &middot; Block 19,845,233 &middot; Executed locally (Tevm)
-        </p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button class="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-accent hover:bg-accent-hover text-background rounded-lg transition-colors">
-          <Copy class="w-4 h-4" />
-          Copy SimLink
-        </button>
-        <button class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border rounded-lg transition-colors">
-          <Copy class="w-4 h-4" />
-          Copy tx JSON
-        </button>
-        <button class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border rounded-lg transition-colors">
-          <Download class="w-4 h-4" />
-          Download
-        </button>
-        <button class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border rounded-lg transition-colors">
-          <Wallet class="w-4 h-4" />
-          Connect wallet
-        </button>
-      </div>
-    </header>
-
-    <!-- Status Strip -->
-    <div class="mt-6 rounded-xl bg-surface border border-border p-4">
-      <div class="flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-8">
-        <div class="flex items-center gap-3">
-          <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-success/10 border border-success/20">
-            <CheckCircle2 class="w-4 h-4 text-success" />
-            <span class="text-sm font-semibold text-success">Simulation: Success</span>
-          </div>
-          <span class="text-xs text-text-muted">Locally verified</span>
-        </div>
-
-        <div class="flex items-center gap-6 text-sm">
-          <div class="flex items-center gap-2">
-            <Fuel class="w-4 h-4 text-text-muted" />
-            <span class="text-text-secondary">Gas used (est):</span>
-            <span class="font-mono text-text-primary">178,442</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <Coins class="w-4 h-4 text-text-muted" />
-            <span class="text-text-secondary">Max fee:</span>
-            <span class="font-mono text-text-primary">~0.0031 ETH</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="mt-4 pt-4 border-t border-border-subtle">
-        <div class="flex items-center gap-2 text-sm">
-          <LinkIcon class="w-4 h-4 text-text-muted" />
-          <span class="text-text-secondary">SimLink:</span>
-          <code class="font-mono text-text-primary bg-background px-2 py-0.5 rounded">https://eth.tevm.sh/s/{cid}</code>
-          <button class="p-1 text-text-muted hover:text-text-secondary transition-colors">
-            <Copy class="w-3.5 h-3.5" />
-          </button>
-        </div>
-        <div class="flex items-center gap-2 mt-2 text-xs text-text-muted">
-          <ShieldCheck class="w-3.5 h-3.5" />
-          <span>Artifact digest matches locally computed digest</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Summary Grid -->
-    <div class="mt-6 grid lg:grid-cols-3 gap-4">
-      <!-- Net Effect Card -->
-      <div class="lg:col-span-1 rounded-xl bg-surface border border-border p-5">
-        <h2 class="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-4">Net Effect</h2>
-
-        <div class="space-y-3 mb-4">
-          <div class="flex items-center gap-2 text-lg">
-            <ArrowUpRight class="w-5 h-5 text-error" />
-            <span class="text-text-primary">You send</span>
-            <span class="font-semibold text-text-primary">250.00 USDC</span>
-          </div>
-          <div class="flex items-center gap-2 text-lg">
-            <ArrowDownRight class="w-5 h-5 text-success" />
-            <span class="text-text-primary">You receive</span>
-            <span class="font-semibold text-text-primary">0.1432 ETH</span>
-          </div>
-        </div>
-
-        <div class="space-y-2 pt-4 border-t border-border-subtle">
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-text-muted">USDC</span>
-            <span class="font-mono text-error">-250.00</span>
-          </div>
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-text-muted">ETH</span>
-            <span class="font-mono text-success">+0.1432</span>
-          </div>
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-text-muted">Fees</span>
-            <span class="font-mono text-error">-0.0031 ETH</span>
-          </div>
-        </div>
-
-        <p class="mt-4 text-xs text-text-muted">
-          Estimated. Depends on sender balances/allowances.
-        </p>
-      </div>
-
-      <!-- Approvals Card -->
-      <div class="rounded-xl bg-surface border border-border p-5">
-        <h2 class="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-4">Approvals</h2>
-
-        <div class="rounded-lg bg-background border border-border-subtle p-4">
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center gap-2">
-              <div class="w-6 h-6 rounded-full bg-accent/20 flex items-center justify-center text-xs font-bold text-accent">U</div>
-              <span class="font-medium text-text-primary">USDC</span>
-            </div>
-            <div class="flex gap-1.5">
-              <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-warning/10 text-warning border border-warning/20">Unlimited</span>
-              <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-accent/10 text-accent border border-accent/20">New spender</span>
-            </div>
-          </div>
-
-          <div class="space-y-2 text-sm">
-            <div class="flex items-center justify-between">
-              <span class="text-text-muted">Spender</span>
-              <span class="font-mono text-text-secondary">0xE592...1564</span>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-text-muted">Contract</span>
-              <span class="text-text-secondary">Uniswap V3 Router</span>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-text-muted">Change</span>
-              <span class="font-mono text-text-secondary">0 &rarr; Unlimited</span>
-            </div>
-          </div>
-
-          <button class="mt-3 text-xs text-accent hover:text-accent-hover transition-colors flex items-center gap-1">
-            <Info class="w-3.5 h-3.5" />
-            Explain
-          </button>
-        </div>
-      </div>
-
-      <!-- Warnings Card -->
-      <div class="rounded-xl bg-surface border border-border p-5">
-        <h2 class="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-4">Warnings</h2>
-
-        <div class="space-y-3">
-          <button class="w-full flex items-center justify-between p-3 rounded-lg bg-background border border-border-subtle hover:border-border transition-colors text-left group">
-            <div class="flex items-center gap-3">
-              <div class="w-8 h-8 rounded-lg bg-warning/10 flex items-center justify-center">
-                <AlertTriangle class="w-4 h-4 text-warning" />
-              </div>
-              <span class="text-sm text-text-primary">Unlimited approval detected</span>
-            </div>
-            <ChevronRight class="w-4 h-4 text-text-muted group-hover:text-text-secondary transition-colors" />
-          </button>
-
-          <button class="w-full flex items-center justify-between p-3 rounded-lg bg-background border border-border-subtle hover:border-border transition-colors text-left group">
-            <div class="flex items-center gap-3">
-              <div class="w-8 h-8 rounded-lg bg-error/10 flex items-center justify-center">
-                <AlertTriangle class="w-4 h-4 text-error" />
-              </div>
-              <span class="text-sm text-text-primary">Delegatecall observed</span>
-            </div>
-            <ChevronRight class="w-4 h-4 text-text-muted group-hover:text-text-secondary transition-colors" />
-          </button>
-
-          <button class="w-full flex items-center justify-between p-3 rounded-lg bg-background border border-border-subtle hover:border-border transition-colors text-left group">
-            <div class="flex items-center gap-3">
-              <div class="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center">
-                <Info class="w-4 h-4 text-accent" />
-              </div>
-              <span class="text-sm text-text-primary">Touches 9 contracts</span>
-            </div>
-            <ChevronRight class="w-4 h-4 text-text-muted group-hover:text-text-secondary transition-colors" />
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Details Section with Tabs -->
-    <div class="mt-6">
-      <div class="border-b border-border-subtle">
-        <nav class="flex gap-1" aria-label="Tabs">
-          <button class="px-4 py-3 text-sm font-medium text-accent border-b-2 border-accent">Calls</button>
-          <button class="px-4 py-3 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors">Events</button>
-          <button class="px-4 py-3 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors">Raw</button>
-        </nav>
-      </div>
-
-      <!-- Calls Tab Content -->
-      <div class="mt-4 rounded-xl bg-surface border border-border">
-        <div class="p-4 border-b border-border-subtle">
-          <h3 class="text-sm font-semibold text-text-primary">Call Tree</h3>
-          <p class="text-xs text-text-muted mt-1">12 internal calls</p>
-        </div>
-
-        <div class="divide-y divide-border-subtle">
-          <!-- Root Call -->
-          <details class="group" open>
-            <summary class="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-surface-elevated transition-colors">
-              <ChevronDown class="w-4 h-4 text-text-muted group-open:rotate-0 -rotate-90 transition-transform" />
-              <FileCode class="w-4 h-4 text-accent" />
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="font-mono text-sm text-text-primary truncate">UniswapV3Router.exactInputSingle(...)</span>
-                  <span class="text-xs text-text-muted font-mono">0x04e45aaf</span>
-                </div>
-                <div class="text-xs text-text-muted mt-0.5">0xE592427A0AEce92De3Edee1F18E0157C05861564</div>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 text-xs font-mono text-text-muted bg-background rounded">gas 178k</span>
-                <span class="px-2 py-0.5 text-xs font-mono text-text-muted bg-background rounded">value 0</span>
-              </div>
-            </summary>
-
-            <div class="pl-8">
-              <!-- Nested calls -->
-              <details class="group/nested">
-                <summary class="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-surface-elevated transition-colors border-l-2 border-border-subtle">
-                  <ChevronDown class="w-4 h-4 text-text-muted group-open/nested:rotate-0 -rotate-90 transition-transform" />
-                  <FileCode class="w-4 h-4 text-text-muted" />
-                  <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2">
-                      <span class="font-mono text-sm text-text-primary truncate">USDC.transferFrom(...)</span>
-                      <span class="text-xs text-text-muted font-mono">0x23b872dd</span>
-                    </div>
-                    <div class="text-xs text-text-muted mt-0.5">0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48</div>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <span class="px-2 py-0.5 text-xs font-mono text-text-muted bg-background rounded">gas 45k</span>
-                  </div>
-                </summary>
-              </details>
-
-              <details class="group/nested">
-                <summary class="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-surface-elevated transition-colors border-l-2 border-border-subtle">
-                  <ChevronDown class="w-4 h-4 text-text-muted group-open/nested:rotate-0 -rotate-90 transition-transform" />
-                  <FileCode class="w-4 h-4 text-text-muted" />
-                  <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2">
-                      <span class="font-mono text-sm text-text-primary truncate">UniswapV3Pool.swap(...)</span>
-                      <span class="text-xs text-text-muted font-mono">0x128acb08</span>
-                    </div>
-                    <div class="text-xs text-text-muted mt-0.5">0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640</div>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <span class="px-2 py-0.5 text-xs font-mono text-text-muted bg-background rounded">gas 95k</span>
-                  </div>
-                </summary>
-                <div class="pl-8">
-                  <div class="flex items-center gap-3 px-4 py-3 hover:bg-surface-elevated transition-colors border-l-2 border-border-subtle">
-                    <div class="w-4"></div>
-                    <FileCode class="w-4 h-4 text-text-muted" />
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-2">
-                        <span class="font-mono text-sm text-text-primary truncate">WETH.deposit()</span>
-                        <span class="text-xs text-text-muted font-mono">0xd0e30db0</span>
-                      </div>
-                      <div class="text-xs text-text-muted mt-0.5">0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2</div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <span class="px-2 py-0.5 text-xs font-mono text-text-muted bg-background rounded">gas 12k</span>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-3 px-4 py-3 hover:bg-surface-elevated transition-colors border-l-2 border-border-subtle">
-                    <div class="w-4"></div>
-                    <FileCode class="w-4 h-4 text-text-muted" />
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-2">
-                        <span class="font-mono text-sm text-text-primary truncate">WETH.transfer(...)</span>
-                        <span class="text-xs text-text-muted font-mono">0xa9059cbb</span>
-                      </div>
-                      <div class="text-xs text-text-muted mt-0.5">0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2</div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <span class="px-2 py-0.5 text-xs font-mono text-text-muted bg-background rounded">gas 8k</span>
-                    </div>
-                  </div>
-                </div>
-              </details>
-
-              <div class="flex items-center gap-3 px-4 py-3 hover:bg-surface-elevated transition-colors border-l-2 border-border-subtle">
-                <div class="w-4"></div>
-                <FileCode class="w-4 h-4 text-text-muted" />
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center gap-2">
-                    <span class="font-mono text-sm text-text-primary truncate">WETH.withdraw(...)</span>
-                    <span class="text-xs text-text-muted font-mono">0x2e1a7d4d</span>
-                  </div>
-                  <div class="text-xs text-text-muted mt-0.5">0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2</div>
-                </div>
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 text-xs font-mono text-text-muted bg-background rounded">gas 18k</span>
-                </div>
-              </div>
-            </div>
-          </details>
-        </div>
-      </div>
-
-      <!-- Events Tab Content (hidden) -->
-      <div class="mt-4 rounded-xl bg-surface border border-border hidden">
-        <table class="w-full">
-          <thead class="border-b border-border-subtle">
-            <tr>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Event</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Contract</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Summary</th>
-              <th class="px-4 py-3 text-right text-xs font-semibold text-text-secondary uppercase tracking-wide"></th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border-subtle">
-            <tr class="hover:bg-surface-elevated">
-              <td class="px-4 py-3 font-mono text-sm text-text-primary">Transfer</td>
-              <td class="px-4 py-3 text-sm text-text-secondary">USDC</td>
-              <td class="px-4 py-3 text-sm text-text-muted">Transfer 250 USDC from 0x... to 0x...</td>
-              <td class="px-4 py-3 text-right"><button class="text-accent text-sm hover:text-accent-hover">View</button></td>
-            </tr>
-            <tr class="hover:bg-surface-elevated">
-              <td class="px-4 py-3 font-mono text-sm text-text-primary">Swap</td>
-              <td class="px-4 py-3 text-sm text-text-secondary">UniswapV3Pool</td>
-              <td class="px-4 py-3 text-sm text-text-muted">Swap -250 USDC for +0.1432 ETH</td>
-              <td class="px-4 py-3 text-right"><button class="text-accent text-sm hover:text-accent-hover">View</button></td>
-            </tr>
-            <tr class="hover:bg-surface-elevated">
-              <td class="px-4 py-3 font-mono text-sm text-text-primary">Deposit</td>
-              <td class="px-4 py-3 text-sm text-text-secondary">WETH</td>
-              <td class="px-4 py-3 text-sm text-text-muted">Deposit 0.1432 ETH</td>
-              <td class="px-4 py-3 text-right"><button class="text-accent text-sm hover:text-accent-hover">View</button></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Raw Tab Content (hidden) -->
-      <div class="mt-4 space-y-4 hidden">
-        <div class="rounded-xl bg-surface border border-border">
-          <div class="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
-            <h3 class="text-sm font-semibold text-text-primary">Artifact (canonical JSON)</h3>
-            <button class="p-1.5 text-text-muted hover:text-text-secondary transition-colors">
-              <Copy class="w-4 h-4" />
-            </button>
-          </div>
-          <pre class="p-4 text-sm font-mono text-text-secondary overflow-x-auto scrollbar-thin">{`{
-  "chainId": 1,
-  "atBlock": 19845233,
-  "to": "0xE592427A0AEce92De3Edee1F18E0157C05861564",
-  "data": "0x04e45aaf...",
-  "value": "0x0"
-}`}</pre>
-        </div>
-
-        <div class="rounded-xl bg-surface border border-border">
-          <div class="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
-            <h3 class="text-sm font-semibold text-text-primary">Simulation result (effects JSON)</h3>
-            <button class="p-1.5 text-text-muted hover:text-text-secondary transition-colors">
-              <Copy class="w-4 h-4" />
-            </button>
-          </div>
-          <pre class="p-4 text-sm font-mono text-text-secondary overflow-x-auto scrollbar-thin">{`{
-  "status": "success",
-  "assetDeltas": [
-    { "token": "USDC", "amount": "-250.00" },
-    { "token": "ETH", "amount": "+0.1432" }
-  ],
-  "approvalDeltas": [
-    { "token": "USDC", "spender": "0xE592...", "before": "0", "after": "unlimited" }
-  ],
-  "riskFlags": ["unlimited_approval", "delegatecall"],
-  "gasUsed": 178442
-}`}</pre>
-        </div>
-
-        <div class="rounded-lg bg-accent/5 border border-accent/20 p-4">
-          <p class="text-sm text-text-secondary flex items-center gap-2">
-            <Info class="w-4 h-4 text-accent" />
-            Different sender address can change results. Connect wallet to re-simulate as you.
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Loading State (hidden, for reference) -->
-    <div class="mt-6 rounded-xl bg-surface border border-border p-8 hidden" id="loading-state">
+    <!-- Loading Stepper (shown initially, then hidden) -->
+    <div id="loading-stepper" data-testid="loading-stepper" class="mt-6 rounded-xl bg-surface border border-border p-8">
       <div class="flex flex-col items-center justify-center">
         <Loader2 class="w-8 h-8 text-accent animate-spin mb-4" />
         <div class="flex items-center gap-4 mb-6">
-          <div class="flex items-center gap-2">
-            <CheckCircle2 class="w-4 h-4 text-success" />
-            <span class="text-sm text-text-secondary">Loading artifact</span>
+          <div class="flex items-center gap-2" data-step="1">
+            <Loader2 class="w-4 h-4 text-accent animate-spin step-loading" />
+            <CheckCircle2 class="w-4 h-4 text-success hidden step-done" />
+            <span class="text-sm text-text-primary">Loading artifact</span>
           </div>
           <div class="w-8 h-px bg-border-subtle"></div>
-          <div class="flex items-center gap-2">
-            <Loader2 class="w-4 h-4 text-accent animate-spin" />
-            <span class="text-sm text-text-primary">Fetching chain state</span>
+          <div class="flex items-center gap-2" data-step="2">
+            <Circle class="w-4 h-4 text-text-muted step-pending" />
+            <Loader2 class="w-4 h-4 text-accent animate-spin hidden step-loading" />
+            <CheckCircle2 class="w-4 h-4 text-success hidden step-done" />
+            <span class="text-sm text-text-muted step-pending-text">Fetching chain state</span>
+            <span class="text-sm text-text-primary hidden step-active-text">Fetching chain state</span>
           </div>
           <div class="w-8 h-px bg-border-subtle"></div>
-          <div class="flex items-center gap-2">
-            <div class="w-4 h-4 rounded-full border-2 border-border-subtle"></div>
-            <span class="text-sm text-text-muted">Executing locally</span>
+          <div class="flex items-center gap-2" data-step="3">
+            <Circle class="w-4 h-4 text-text-muted step-pending" />
+            <Loader2 class="w-4 h-4 text-accent animate-spin hidden step-loading" />
+            <CheckCircle2 class="w-4 h-4 text-success hidden step-done" />
+            <span class="text-sm text-text-muted step-pending-text">Executing locally</span>
+            <span class="text-sm text-text-primary hidden step-active-text">Executing locally</span>
           </div>
         </div>
         <p class="text-sm text-text-muted">RPC: Alchemy (auto-selected)</p>
       </div>
     </div>
 
-    <!-- Error State (hidden, for reference) -->
-    <div class="mt-6 rounded-xl bg-error/5 border border-error/30 p-8 hidden" id="error-state">
-      <div class="flex flex-col items-center justify-center text-center">
-        <XCircle class="w-12 h-12 text-error mb-4" />
-        <h3 class="text-lg font-semibold text-text-primary mb-2">Simulation failed</h3>
-        <p class="text-sm text-text-secondary mb-6 max-w-md">
-          Transaction reverted: insufficient allowance. The sender doesn't have enough USDC approved for the router.
-        </p>
-        <button class="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-accent hover:bg-accent-hover text-background rounded-lg transition-colors">
-          <Zap class="w-4 h-4" />
-          Re-run simulation
-        </button>
+    <!-- Main Content (hidden initially, shown after loading) -->
+    <div id="main-content" class="hidden">
+      <!-- Sticky Header -->
+      <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border-subtle">
+        <div>
+          <a href="/sim" class="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-accent transition-colors mb-2">
+            <ArrowLeft class="w-4 h-4" />
+            New simulation
+          </a>
+          <h1 class="text-2xl font-bold text-text-primary">{simulation.title}</h1>
+          <p class="text-sm text-text-muted mt-1">
+            {chainName} &middot; Block {simulation.block.toLocaleString()} &middot; Executed locally (Tevm)
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="copy-simlink-btn"
+            data-testid="copy-simlink"
+            data-url={simLinkUrl}
+            class="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-accent hover:bg-accent-hover text-background rounded-lg transition-colors"
+          >
+            <Copy class="w-4 h-4" />
+            Copy SimLink
+          </button>
+          <button
+            data-testid="copy-tx-json"
+            class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border rounded-lg transition-colors"
+          >
+            <Copy class="w-4 h-4" />
+            Copy tx JSON
+          </button>
+          <button class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border rounded-lg transition-colors">
+            <Download class="w-4 h-4" />
+            Download
+          </button>
+          <button class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border rounded-lg transition-colors">
+            <Wallet class="w-4 h-4" />
+            Connect wallet
+          </button>
+        </div>
+      </header>
+
+      <!-- Status Strip -->
+      <div data-testid="status-banner" class="mt-6 rounded-xl bg-surface border border-border p-4">
+        <div class="flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-8">
+          <div class="flex items-center gap-3">
+            {simulation.status === 'success' ? (
+              <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-success/10 border border-success/20">
+                <CheckCircle2 class="w-4 h-4 text-success" />
+                <span class="text-sm font-semibold text-success">Simulation: Success</span>
+              </div>
+            ) : (
+              <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-error/10 border border-error/20">
+                <XCircle class="w-4 h-4 text-error" />
+                <span class="text-sm font-semibold text-error">Simulation: Reverted</span>
+              </div>
+            )}
+            <span class="text-xs text-text-muted">Locally verified</span>
+          </div>
+
+          <div class="flex items-center gap-6 text-sm">
+            <div class="flex items-center gap-2">
+              <Fuel class="w-4 h-4 text-text-muted" />
+              <span class="text-text-secondary">Gas used (est):</span>
+              <span class="font-mono text-text-primary">{simulation.gasUsed.toLocaleString()}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <Coins class="w-4 h-4 text-text-muted" />
+              <span class="text-text-secondary">Max fee:</span>
+              <span class="font-mono text-text-primary">{simulation.maxFee}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-border-subtle">
+          <div class="flex items-center gap-2 text-sm">
+            <LinkIcon class="w-4 h-4 text-text-muted" />
+            <span class="text-text-secondary">SimLink:</span>
+            <code class="font-mono text-text-primary bg-background px-2 py-0.5 rounded">{simLinkUrl}</code>
+            <button class="p-1 text-text-muted hover:text-text-secondary transition-colors">
+              <Copy class="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div class="flex items-center gap-2 mt-2 text-xs text-text-muted">
+            <ShieldCheck class="w-3.5 h-3.5" />
+            <span>Artifact digest matches locally computed digest</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Grid -->
+      <div class="mt-6 grid lg:grid-cols-3 gap-4">
+        <!-- Net Effect Card -->
+        <div data-testid="net-effect-card" class="lg:col-span-1 rounded-xl bg-surface border border-border p-5">
+          <h2 class="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-4">Net Effect</h2>
+
+          {simulation.netEffect.send.amount !== '0' && (
+            <div class="space-y-3 mb-4">
+              <div class="flex items-center gap-2 text-lg">
+                <ArrowUpRight class="w-5 h-5 text-error" />
+                <span class="text-text-primary">You send</span>
+                <span class="font-semibold text-text-primary">{simulation.netEffect.send.amount} {simulation.netEffect.send.token}</span>
+              </div>
+              {simulation.netEffect.receive.amount !== '0' && (
+                <div class="flex items-center gap-2 text-lg">
+                  <ArrowDownRight class="w-5 h-5 text-success" />
+                  <span class="text-text-primary">You receive</span>
+                  <span class="font-semibold text-text-primary">{simulation.netEffect.receive.amount} {simulation.netEffect.receive.token}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div class="space-y-2 pt-4 border-t border-border-subtle">
+            {simulation.deltas.map(delta => (
+              <div class="flex items-center justify-between text-sm">
+                <span class="text-text-muted">{delta.token}</span>
+                <span class={`font-mono ${delta.positive ? 'text-success' : 'text-error'}`}>
+                  {delta.positive ? '+' : '-'}{delta.amount}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <p class="mt-4 text-xs text-text-muted">
+            Estimated. Depends on sender balances/allowances.
+          </p>
+        </div>
+
+        <!-- Approvals Card -->
+        <div data-testid="approvals-card" class="rounded-xl bg-surface border border-border p-5">
+          <h2 class="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-4">Approvals</h2>
+
+          {simulation.approvals.length > 0 ? (
+            simulation.approvals.map(approval => (
+              <div class="rounded-lg bg-background border border-border-subtle p-4">
+                <div class="flex items-center justify-between mb-3">
+                  <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded-full bg-accent/20 flex items-center justify-center text-xs font-bold text-accent">
+                      {approval.tokenIcon}
+                    </div>
+                    <span class="font-medium text-text-primary">{approval.token}</span>
+                  </div>
+                  <div class="flex gap-1.5">
+                    {approval.badges.map(badge => (
+                      <span class={`px-2 py-0.5 text-xs font-medium rounded-full ${
+                        badge === 'Unlimited'
+                          ? 'bg-warning/10 text-warning border border-warning/20'
+                          : 'bg-accent/10 text-accent border border-accent/20'
+                      }`}>{badge}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <div class="space-y-2 text-sm">
+                  <div class="flex items-center justify-between">
+                    <span class="text-text-muted">Spender</span>
+                    <span class="font-mono text-text-secondary">{approval.spender.slice(0, 6)}...{approval.spender.slice(-4)}</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="text-text-muted">Contract</span>
+                    <span class="text-text-secondary">{approval.spenderName}</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="text-text-muted">Change</span>
+                    <span class="font-mono text-text-secondary">{approval.before} &rarr; {approval.after}</span>
+                  </div>
+                </div>
+
+                <button class="mt-3 text-xs text-accent hover:text-accent-hover transition-colors flex items-center gap-1">
+                  <Info class="w-3.5 h-3.5" />
+                  Explain
+                </button>
+              </div>
+            ))
+          ) : (
+            <p class="text-sm text-text-muted">No approval changes</p>
+          )}
+        </div>
+
+        <!-- Warnings Card -->
+        <div data-testid="warnings-card" class="rounded-xl bg-surface border border-border p-5">
+          <h2 class="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-4">Warnings</h2>
+
+          <div class="space-y-3">
+            {simulation.warnings.map(warning => (
+              <button class="w-full flex items-center justify-between p-3 rounded-lg bg-background border border-border-subtle hover:border-border transition-colors text-left group">
+                <div class="flex items-center gap-3">
+                  <div class={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                    warning.severity === 'error'
+                      ? 'bg-error/10'
+                      : warning.severity === 'warning'
+                      ? 'bg-warning/10'
+                      : 'bg-accent/10'
+                  }`}>
+                    {warning.severity === 'info' ? (
+                      <Info class={`w-4 h-4 text-accent`} />
+                    ) : (
+                      <AlertTriangle class={`w-4 h-4 ${warning.severity === 'error' ? 'text-error' : 'text-warning'}`} />
+                    )}
+                  </div>
+                  <span class="text-sm text-text-primary">{warning.message}</span>
+                </div>
+                <ChevronRight class="w-4 h-4 text-text-muted group-hover:text-text-secondary transition-colors" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <!-- Details Section with Tabs -->
+      <div class="mt-6">
+        <div class="border-b border-border-subtle">
+          <nav class="flex gap-1" aria-label="Tabs">
+            <button data-testid="tabs-calls" data-tab="calls" class="tab-btn px-4 py-3 text-sm font-medium text-accent border-b-2 border-accent">Calls</button>
+            <button data-testid="tabs-events" data-tab="events" class="tab-btn px-4 py-3 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors border-b-2 border-transparent">Events</button>
+            <button data-testid="tabs-raw" data-tab="raw" class="tab-btn px-4 py-3 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors border-b-2 border-transparent">Raw</button>
+          </nav>
+        </div>
+
+        <!-- Calls Tab Content -->
+        <div id="tab-calls" data-testid="call-tree" class="tab-content mt-4 rounded-xl bg-surface border border-border">
+          <div class="p-4 border-b border-border-subtle">
+            <h3 class="text-sm font-semibold text-text-primary">Call Tree</h3>
+            <p class="text-xs text-text-muted mt-1">{simulation.calls.length} internal calls</p>
+          </div>
+
+          <div class="divide-y divide-border-subtle">
+            {simulation.calls.map((call, index) => (
+              <div class={`flex items-center gap-3 px-4 py-3 hover:bg-surface-elevated transition-colors ${index > 0 ? 'pl-8 border-l-2 border-border-subtle ml-4' : ''}`}>
+                {index === 0 ? (
+                  <ChevronDown class="w-4 h-4 text-text-muted" />
+                ) : (
+                  <div class="w-4"></div>
+                )}
+                <FileCode class={`w-4 h-4 ${index === 0 ? 'text-accent' : 'text-text-muted'}`} />
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono text-sm text-text-primary truncate">{call.method}</span>
+                    <span class="text-xs text-text-muted font-mono">{call.selector}</span>
+                  </div>
+                  <div class="text-xs text-text-muted mt-0.5">{call.address}</div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 text-xs font-mono text-text-muted bg-background rounded">gas {call.gas}</span>
+                  {call.value !== '0' && (
+                    <span class="px-2 py-0.5 text-xs font-mono text-text-muted bg-background rounded">value {call.value}</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <!-- Events Tab Content -->
+        <div id="tab-events" class="tab-content mt-4 rounded-xl bg-surface border border-border hidden">
+          <table class="w-full">
+            <thead class="border-b border-border-subtle">
+              <tr>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Event</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Contract</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Summary</th>
+                <th class="px-4 py-3 text-right text-xs font-semibold text-text-secondary uppercase tracking-wide"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border-subtle">
+              {simulation.events.map(event => (
+                <tr class="hover:bg-surface-elevated">
+                  <td class="px-4 py-3 font-mono text-sm text-text-primary">{event.name}</td>
+                  <td class="px-4 py-3 text-sm text-text-secondary">{event.contract}</td>
+                  <td class="px-4 py-3 text-sm text-text-muted">{event.summary}</td>
+                  <td class="px-4 py-3 text-right"><button class="text-accent text-sm hover:text-accent-hover">View</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Raw Tab Content -->
+        <div id="tab-raw" class="tab-content mt-4 space-y-4 hidden">
+          <div data-testid="raw-artifact" class="rounded-xl bg-surface border border-border">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
+              <h3 class="text-sm font-semibold text-text-primary">Artifact (canonical JSON)</h3>
+              <button class="p-1.5 text-text-muted hover:text-text-secondary transition-colors">
+                <Copy class="w-4 h-4" />
+              </button>
+            </div>
+            <pre class="p-4 text-sm font-mono text-text-secondary overflow-x-auto scrollbar-thin">{simulation.rawArtifact}</pre>
+          </div>
+
+          <div data-testid="raw-result" class="rounded-xl bg-surface border border-border">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
+              <h3 class="text-sm font-semibold text-text-primary">Simulation result (effects JSON)</h3>
+              <button class="p-1.5 text-text-muted hover:text-text-secondary transition-colors">
+                <Copy class="w-4 h-4" />
+              </button>
+            </div>
+            <pre class="p-4 text-sm font-mono text-text-secondary overflow-x-auto scrollbar-thin">{simulation.rawResult}</pre>
+          </div>
+
+          <div class="rounded-lg bg-accent/5 border border-accent/20 p-4">
+            <p class="text-sm text-text-secondary flex items-center gap-2">
+              <Info class="w-4 h-4 text-accent" />
+              Different sender address can change results. Connect wallet to re-simulate as you.
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   </main>
 </BaseLayout>
+
+<script>
+  // Loading animation
+  const loadingStepper = document.getElementById('loading-stepper');
+  const mainContent = document.getElementById('main-content');
+
+  // Simulate loading steps
+  async function simulateLoading() {
+    const steps = loadingStepper?.querySelectorAll('[data-step]');
+    if (!steps) return;
+
+    // Step 1: Loading artifact (already showing)
+    await new Promise(r => setTimeout(r, 150));
+
+    // Complete step 1, start step 2
+    const step1 = steps[0];
+    step1?.querySelector('.step-loading')?.classList.add('hidden');
+    step1?.querySelector('.step-done')?.classList.remove('hidden');
+
+    const step2 = steps[1];
+    step2?.querySelector('.step-pending')?.classList.add('hidden');
+    step2?.querySelector('.step-loading')?.classList.remove('hidden');
+    step2?.querySelector('.step-pending-text')?.classList.add('hidden');
+    step2?.querySelector('.step-active-text')?.classList.remove('hidden');
+
+    await new Promise(r => setTimeout(r, 150));
+
+    // Complete step 2, start step 3
+    step2?.querySelector('.step-loading')?.classList.add('hidden');
+    step2?.querySelector('.step-done')?.classList.remove('hidden');
+
+    const step3 = steps[2];
+    step3?.querySelector('.step-pending')?.classList.add('hidden');
+    step3?.querySelector('.step-loading')?.classList.remove('hidden');
+    step3?.querySelector('.step-pending-text')?.classList.add('hidden');
+    step3?.querySelector('.step-active-text')?.classList.remove('hidden');
+
+    await new Promise(r => setTimeout(r, 100));
+
+    // Complete step 3
+    step3?.querySelector('.step-loading')?.classList.add('hidden');
+    step3?.querySelector('.step-done')?.classList.remove('hidden');
+
+    await new Promise(r => setTimeout(r, 100));
+
+    // Hide loading, show content
+    loadingStepper?.classList.add('hidden');
+    mainContent?.classList.remove('hidden');
+  }
+
+  simulateLoading();
+
+  // Tab switching
+  const tabButtons = document.querySelectorAll('.tab-btn');
+  const tabContents = document.querySelectorAll('.tab-content');
+
+  tabButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tabId = btn.dataset.tab;
+
+      // Update button styles
+      tabButtons.forEach(b => {
+        b.classList.remove('text-accent', 'border-accent');
+        b.classList.add('text-text-secondary', 'border-transparent');
+      });
+      btn.classList.remove('text-text-secondary', 'border-transparent');
+      btn.classList.add('text-accent', 'border-accent');
+
+      // Show/hide tab content
+      tabContents.forEach(content => {
+        if (content.id === `tab-${tabId}`) {
+          content.classList.remove('hidden');
+        } else {
+          content.classList.add('hidden');
+        }
+      });
+    });
+  });
+
+  // Copy SimLink button
+  const copySimLinkBtn = document.getElementById('copy-simlink-btn');
+  copySimLinkBtn?.addEventListener('click', async () => {
+    const url = copySimLinkBtn.dataset.url;
+    if (url) {
+      try {
+        await navigator.clipboard.writeText(url);
+        const originalText = copySimLinkBtn.innerHTML;
+        copySimLinkBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Copied!';
+        setTimeout(() => {
+          copySimLinkBtn.innerHTML = originalText;
+        }, 2000);
+      } catch (err) {
+        console.error('Failed to copy:', err);
+      }
+    }
+  });
+</script>

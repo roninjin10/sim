@@ -11,6 +11,7 @@ This file provides context for Claude Code when working on this project.
 - **Framework**: Astro 5
 - **Styling**: Tailwind CSS v4 (via `@tailwindcss/vite` plugin)
 - **Icons**: lucide-astro
+- **Testing**: Playwright E2E
 - **Design**: Dark premium UI theme (Linear/Vercel aesthetic)
 
 ## Project Structure
@@ -18,16 +19,25 @@ This file provides context for Claude Code when working on this project.
 ```
 src/
 ├── components/
-│   └── Header.astro       # Sticky header with logo, Ethereum badge, nav links
+│   └── Header.astro           # Sticky header with logo, chain badge, nav links
+├── fixtures/
+│   └── mock-simulations.ts    # Mock data for deterministic testing
 ├── layouts/
-│   └── BaseLayout.astro   # Base HTML layout with global styles
+│   └── BaseLayout.astro       # Base HTML layout with global styles
+├── lib/
+│   └── env.ts                 # Environment utilities (mock mode detection)
 ├── pages/
-│   ├── index.astro        # Redirects to /sim
-│   ├── sim.astro          # Create/paste transaction page
+│   ├── index.astro            # Redirects to /sim
+│   ├── sim.astro              # Create/paste transaction page
 │   └── s/
-│       └── [cid].astro    # Simulation results page
+│       └── [cid].astro        # Simulation results page
 └── styles/
-    └── global.css         # Tailwind config + custom theme colors
+    └── global.css             # Tailwind config + custom theme colors
+
+tests/
+└── e2e/
+    ├── sim.spec.ts            # Tests for /sim page
+    └── results.spec.ts        # Tests for /s/[cid] page
 ```
 
 ## Pages
@@ -52,9 +62,41 @@ pnpm build    # Build for production
 pnpm preview  # Preview production build
 ```
 
+## Testing
+
+### E2E Tests with Playwright
+
+Tests run in mock mode for deterministic, fast execution without real RPC calls.
+
+```bash
+pnpm test:e2e          # Run all E2E tests
+pnpm test:e2e:ui       # Run with Playwright UI
+pnpm test:e2e:headed   # Run with visible browser
+pnpm test:e2e:debug    # Run in debug mode
+```
+
+### Mock Mode
+
+Set `PUBLIC_SIMLINKS_MOCK=1` to enable mock mode (automatically set in tests):
+- Mock fixtures provide deterministic simulation data
+- No real RPC calls or Tevm execution
+- Fast loading with simulated delays
+
+### Chain Detection
+
+Chain is detected from hostname subdomain:
+- `eth.localhost:4321` → Ethereum Mainnet
+- `base.localhost:4321` → Base
+
+### Test IDs
+
+All interactive elements have `data-testid` attributes for stable test selectors:
+- `/sim`: `tx-input`, `simulate-btn`, `clear-btn`, `example-chip-*`, `parsed-panel`, `error-callout`, `advanced-accordion`, `chain-badge`
+- `/s/[cid]`: `loading-stepper`, `status-banner`, `copy-simlink`, `net-effect-card`, `approvals-card`, `warnings-card`, `tabs-*`, `call-tree`, `raw-*`
+
 ## Current State
 
-This is currently a **UI mockup** with hardcoded data. No actual simulation logic is implemented yet. The mock CID `bafybeigdyr3mockcid` is used for the results page.
+This is currently a **UI mockup** with hardcoded data. No actual simulation logic is implemented yet. Mock CIDs available: `mockcid_swap`, `mockcid_approve`, `mockcid_failed`.
 
 ---
 
