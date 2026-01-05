@@ -1,0 +1,1 @@
+Implemented Tevm simulation engine based on detailed engineering plan. Uses Web Worker for off-main-thread simulation, createMemoryClient for forking, and supports tx hash, raw tx, JSON-RPC params, and calldata inputs. Includes chain detection from hostname, input normalization, effects derivation (transfers, approvals, warnings), and React SimulatorIsland component.
