@@ -1,8 +1,8 @@
 /**
- * Hook for using the simulator worker.
+ * Primitive for using the simulator worker (Solid.js version).
  */
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { createSignal, onMount, onCleanup } from 'solid-js';
 import type {
   SimSpec,
   SimResult,
@@ -27,43 +27,38 @@ export interface UseSimulatorReturn {
   /** Cancel an active simulation */
   cancel: (id: string) => void;
   /** Whether a simulation is running */
-  isRunning: boolean;
+  isRunning: () => boolean;
   /** Current progress */
-  progress: SimProgress | null;
+  progress: () => SimProgress | null;
   /** Last result */
-  result: SimResult | null;
+  result: () => SimResult | null;
   /** Last error */
-  error: string | null;
+  error: () => string | null;
 }
 
 /**
- * Hook to use the simulator worker.
+ * Solid.js primitive to use the simulator worker.
  */
 export function useSimulator(
   options: UseSimulatorOptions = {}
 ): UseSimulatorReturn {
   const { onProgress, onComplete, onError } = options;
 
-  const workerRef = useRef<Worker | null>(null);
-  const workerReadyRef = useRef<boolean>(false);
-  const pendingRequestRef = useRef<WorkerRequest | null>(null);
-  const [isRunning, setIsRunning] = useState(false);
-  const [progress, setProgress] = useState<SimProgress | null>(null);
-  const [result, setResult] = useState<SimResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const activeIdRef = useRef<string | null>(null);
+  // Signals for reactive state
+  const [isRunning, setIsRunning] = createSignal(false);
+  const [progress, setProgress] = createSignal<SimProgress | null>(null);
+  const [result, setResult] = createSignal<SimResult | null>(null);
+  const [error, setError] = createSignal<string | null>(null);
 
-  // Store callbacks in refs to avoid recreating worker on callback changes
-  const onProgressRef = useRef(onProgress);
-  const onCompleteRef = useRef(onComplete);
-  const onErrorRef = useRef(onError);
-  onProgressRef.current = onProgress;
-  onCompleteRef.current = onComplete;
-  onErrorRef.current = onError;
+  // Regular variables (persist in Solid without refs)
+  let worker: Worker | null = null;
+  let workerReady = false;
+  let pendingRequest: WorkerRequest | null = null;
+  let activeId: string | null = null;
 
-  // Initialize worker - only once
-  useEffect(() => {
-    const worker = new Worker(
+  // Initialize worker on mount
+  onMount(() => {
+    worker = new Worker(
       new URL('../workers/simulator.worker.ts', import.meta.url),
       { type: 'module' }
     );
@@ -72,41 +67,41 @@ export function useSimulator(
       const message = event.data;
 
       if (message.type === 'ready') {
-        workerReadyRef.current = true;
+        workerReady = true;
 
         // If there's a pending request, send it now
-        if (pendingRequestRef.current) {
-          worker.postMessage(pendingRequestRef.current);
-          pendingRequestRef.current = null;
+        if (pendingRequest && worker) {
+          worker.postMessage(pendingRequest);
+          pendingRequest = null;
         }
         return;
       }
 
       // Only process messages for active simulation
-      if ('id' in message && message.id !== activeIdRef.current) {
+      if ('id' in message && message.id !== activeId) {
         return;
       }
 
       switch (message.type) {
         case 'progress':
           setProgress(message.progress);
-          onProgressRef.current?.(message.progress);
+          onProgress?.(message.progress);
           break;
 
         case 'result':
           setResult(message.result);
           setIsRunning(false);
           setProgress(null);
-          activeIdRef.current = null;
-          onCompleteRef.current?.(message.result);
+          activeId = null;
+          onComplete?.(message.result);
           break;
 
         case 'error':
           setError(message.error);
           setIsRunning(false);
           setProgress(null);
-          activeIdRef.current = null;
-          onErrorRef.current?.(message.error);
+          activeId = null;
+          onError?.(message.error);
           break;
       }
     };
@@ -116,25 +111,23 @@ export function useSimulator(
       console.error('Simulator worker error:', errorMsg);
       setError(errorMsg);
       setIsRunning(false);
-      onErrorRef.current?.(errorMsg);
+      onError?.(errorMsg);
     };
+  });
 
-    workerRef.current = worker;
+  // Cleanup worker on unmount
+  onCleanup(() => {
+    worker?.terminate();
+    workerReady = false;
+  });
 
-    return () => {
-      worker.terminate();
-      workerReadyRef.current = false;
-    };
-  }, []); // Empty deps - only run once
-
-  const simulate = useCallback((spec: SimSpec): string => {
-    const worker = workerRef.current;
+  const simulate = (spec: SimSpec): string => {
     if (!worker) {
       throw new Error('Worker not initialized');
     }
 
     const id = generateSimId();
-    activeIdRef.current = id;
+    activeId = id;
 
     setIsRunning(true);
     setProgress(null);
@@ -148,17 +141,16 @@ export function useSimulator(
     };
 
     // If worker is ready, send immediately; otherwise queue
-    if (workerReadyRef.current) {
+    if (workerReady) {
       worker.postMessage(request);
     } else {
-      pendingRequestRef.current = request;
+      pendingRequest = request;
     }
 
     return id;
-  }, []);
+  };
 
-  const cancel = useCallback((id: string): void => {
-    const worker = workerRef.current;
+  const cancel = (id: string): void => {
     if (!worker) return;
 
     const request: WorkerRequest = {
@@ -168,12 +160,12 @@ export function useSimulator(
 
     worker.postMessage(request);
 
-    if (activeIdRef.current === id) {
+    if (activeId === id) {
       setIsRunning(false);
       setProgress(null);
-      activeIdRef.current = null;
+      activeId = null;
     }
-  }, []);
+  };
 
   return {
     simulate,
