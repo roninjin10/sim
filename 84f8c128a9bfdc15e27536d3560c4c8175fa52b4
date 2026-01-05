@@ -1,0 +1,3 @@
+User request: Add CLAUDE.md with information about what was built so far and clear instructions to always commit and add a git note on any change that results in a code change.
+
+Purpose: Establish project documentation and git workflow conventions for maintaining context and traceability of changes made by Claude Code.
