@@ -1,0 +1,18 @@
+# Copy this file to terraform.tfvars and fill in your values
+# NEVER commit terraform.tfvars to version control
+
+# Cloudflare credentials
+# Get your account ID from the Cloudflare dashboard URL or API
+cloudflare_account_id = "your-cloudflare-account-id"
+
+# Create an API token at https://dash.cloudflare.com/profile/api-tokens
+# Required permissions: Cloudflare Pages (Edit), Account Settings (Read)
+cloudflare_api_token = "your-cloudflare-api-token"
+
+# GitHub repository settings
+github_owner = "your-github-username-or-org"
+github_repo  = "simulate"
+
+# Project settings (optional, defaults shown)
+# project_name      = "simlinks"
+# production_branch = "main"
