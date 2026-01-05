@@ -1,0 +1,1 @@
+User asked: Can you use solid.js instead of react. This was part of a migration to reduce bundle size and eliminate React-specific issues with Cloudflare Workers (MessageChannel is not defined error).
