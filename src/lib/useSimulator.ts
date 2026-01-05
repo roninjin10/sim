@@ -45,13 +45,23 @@ export function useSimulator(
   const { onProgress, onComplete, onError } = options;
 
   const workerRef = useRef<Worker | null>(null);
+  const workerReadyRef = useRef<boolean>(false);
+  const pendingRequestRef = useRef<WorkerRequest | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [progress, setProgress] = useState<SimProgress | null>(null);
   const [result, setResult] = useState<SimResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const activeIdRef = useRef<string | null>(null);
 
-  // Initialize worker
+  // Store callbacks in refs to avoid recreating worker on callback changes
+  const onProgressRef = useRef(onProgress);
+  const onCompleteRef = useRef(onComplete);
+  const onErrorRef = useRef(onError);
+  onProgressRef.current = onProgress;
+  onCompleteRef.current = onComplete;
+  onErrorRef.current = onError;
+
+  // Initialize worker - only once
   useEffect(() => {
     const worker = new Worker(
       new URL('../workers/simulator.worker.ts', import.meta.url),
@@ -62,6 +72,13 @@ export function useSimulator(
       const message = event.data;
 
       if (message.type === 'ready') {
+        workerReadyRef.current = true;
+
+        // If there's a pending request, send it now
+        if (pendingRequestRef.current) {
+          worker.postMessage(pendingRequestRef.current);
+          pendingRequestRef.current = null;
+        }
         return;
       }
 
@@ -73,7 +90,7 @@ export function useSimulator(
       switch (message.type) {
         case 'progress':
           setProgress(message.progress);
-          onProgress?.(message.progress);
+          onProgressRef.current?.(message.progress);
           break;
 
         case 'result':
@@ -81,7 +98,7 @@ export function useSimulator(
           setIsRunning(false);
           setProgress(null);
           activeIdRef.current = null;
-          onComplete?.(message.result);
+          onCompleteRef.current?.(message.result);
           break;
 
         case 'error':
@@ -89,24 +106,26 @@ export function useSimulator(
           setIsRunning(false);
           setProgress(null);
           activeIdRef.current = null;
-          onError?.(message.error);
+          onErrorRef.current?.(message.error);
           break;
       }
     };
 
     worker.onerror = (event) => {
       const errorMsg = event.message || 'Worker error';
+      console.error('Simulator worker error:', errorMsg);
       setError(errorMsg);
       setIsRunning(false);
-      onError?.(errorMsg);
+      onErrorRef.current?.(errorMsg);
     };
 
     workerRef.current = worker;
 
     return () => {
       worker.terminate();
+      workerReadyRef.current = false;
     };
-  }, [onProgress, onComplete, onError]);
+  }, []); // Empty deps - only run once
 
   const simulate = useCallback((spec: SimSpec): string => {
     const worker = workerRef.current;
@@ -128,7 +147,12 @@ export function useSimulator(
       spec,
     };
 
-    worker.postMessage(request);
+    // If worker is ready, send immediately; otherwise queue
+    if (workerReadyRef.current) {
+      worker.postMessage(request);
+    } else {
+      pendingRequestRef.current = request;
+    }
 
     return id;
   }, []);

@@ -7,6 +7,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { parseInput, getInputTypeLabel, type ParsedInput } from '../lib/normalizeInput';
 import { getCurrentChain, type ChainConfig } from '../lib/chains';
 import type { SimSpec, SimProgress } from '../lib/simulator-types';
+import { serializeSpec } from '../lib/simulator-types';
 
 interface MockExample {
   input: string;
@@ -98,25 +99,18 @@ export default function SimulatorIsland({ mockExamples = {}, isMock = false }: S
       return;
     }
 
-    // Real simulation mode
-    setIsRunning(true);
-    setProgress({ status: 'fetching_tx', message: 'Starting simulation...', progress: 0 });
+    // Real simulation mode - build spec and navigate to results page
+    const spec: SimSpec = {
+      chainId: chain.chainId,
+      rpcUrl: chain.rpcUrl,
+      inputType: parsedInput.type,
+      txHash: parsedInput.txHash,
+      rawTx: parsedInput.rawTx,
+      params: parsedInput.params,
+    };
 
-    // Import and use the worker dynamically to avoid SSR issues
-    import('../lib/useSimulator').then(({ useSimulator }) => {
-      // For now, just show we would simulate
-      console.log('Would simulate:', {
-        chainId: chain.chainId,
-        rpcUrl: chain.rpcUrl,
-        inputType: parsedInput.type,
-        txHash: parsedInput.txHash,
-        rawTx: parsedInput.rawTx,
-        params: parsedInput.params,
-      });
-
-      // Redirect to mock results for now since real simulation needs more work
-      window.location.href = `/s/mockcid_swap`;
-    });
+    const encodedSpec = serializeSpec(spec);
+    window.location.href = `/s/${encodedSpec}`;
   }, [input, parsedInput, chain, isMock, mockExamples, currentExampleKey]);
 
   // Handle paste button

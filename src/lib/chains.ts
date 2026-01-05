@@ -19,8 +19,8 @@ export interface ChainConfig {
   };
 }
 
-// Get Alchemy key from environment (VITE_ prefix for client-side access)
-const ALCHEMY_KEY = import.meta.env.VITE_ALCHEMY_KEY || '';
+// Get Alchemy key from environment (PUBLIC_ prefix for Astro client-side access)
+const ALCHEMY_KEY = import.meta.env.PUBLIC_ALCHEMY_KEY || '';
 
 // RPC URLs - using Alchemy if key available, otherwise public endpoints
 const RPC_URLS = {

@@ -14,5 +14,9 @@ export default defineConfig({
     worker: {
       format: 'es',
     },
+    // Polyfill process for browser
+    define: {
+      'process.env': '{}',
+    },
   },
 });

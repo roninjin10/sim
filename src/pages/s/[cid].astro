@@ -24,15 +24,18 @@ import {
   Circle
 } from 'lucide-astro';
 import { mockSimulations, getChainFromHost } from '../../fixtures/mock-simulations';
+import ResultsIsland from '../../components/ResultsIsland';
+import { isMockMode } from '../../lib/env';
 
-export function getStaticPaths() {
-  return Object.keys(mockSimulations).map(cid => ({
-    params: { cid },
-  }));
-}
+// Enable dynamic (SSR) routing for real simulations
+export const prerender = false;
 
 const { cid } = Astro.params;
+
+// Check if this is a mock CID or a real encoded spec
+const isMock = isMockMode();
 const simulation = mockSimulations[cid];
+const isRealSimulation = !simulation;
 
 // Get chain from hostname
 const hostname = Astro.url.hostname;
@@ -41,15 +44,21 @@ const chain = getChainFromHost(hostname);
 // Override chain name in simulation for display
 const chainName = chain.name;
 const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
-
-// Handle missing simulation
-if (!simulation) {
-  return Astro.redirect('/sim');
-}
 ---
 
-<BaseLayout title={simulation.title} chainName={chainName}>
+<BaseLayout title={simulation?.title || 'Simulation Results'} chainName={chainName}>
   <main class="mx-auto max-w-6xl px-4 py-6">
+    {isRealSimulation ? (
+      <!-- Real simulation - use React island -->
+      <ResultsIsland
+        client:load
+        encodedSpec={cid}
+        chainName={chainName}
+        simLinkUrl={simLinkUrl}
+      />
+    ) : (
+      <!-- Mock simulation - use static HTML -->
+      <>
     <!-- Loading Stepper (shown initially, then hidden) -->
     <div id="loading-stepper" data-testid="loading-stepper" class="mt-6 rounded-xl bg-surface border border-border p-8">
       <div class="flex flex-col items-center justify-center">
@@ -390,6 +399,8 @@ if (!simulation) {
         </div>
       </div>
     </div>
+      </>
+    )}
   </main>
 </BaseLayout>
 

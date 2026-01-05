@@ -3,9 +3,14 @@
  * Runs simulations off the main thread for responsive UI.
  */
 
-import { createMemoryClient, http } from 'tevm';
-import { createPublicClient, type Hex, type Address, type Log } from 'viem';
-import { mainnet, base } from 'tevm/common';
+let createMemoryClient: typeof import('tevm').createMemoryClient;
+let http: typeof import('tevm').http;
+let createPublicClient: typeof import('viem').createPublicClient;
+let mainnet: typeof import('tevm/common').mainnet;
+let base: typeof import('tevm/common').base;
+let analyzeEffects: typeof import('../lib/effects').analyzeEffects;
+
+import type { Hex, Address, Log } from 'viem';
 import type {
   WorkerRequest,
   WorkerResponse,
@@ -14,7 +19,37 @@ import type {
   SimProgress,
   RawCallResult,
 } from '../lib/simulator-types';
-import { analyzeEffects } from '../lib/effects';
+
+// Track if imports are ready
+let importsReady = false;
+let importError: string | null = null;
+
+// Dynamically import dependencies to ensure proper loading in worker context
+async function initializeImports(): Promise<void> {
+  try {
+    const tevm = await import('tevm');
+    createMemoryClient = tevm.createMemoryClient;
+    http = tevm.http;
+
+    const viem = await import('viem');
+    createPublicClient = viem.createPublicClient;
+
+    const common = await import('tevm/common');
+    mainnet = common.mainnet;
+    base = common.base;
+
+    const effectsModule = await import('../lib/effects');
+    analyzeEffects = effectsModule.analyzeEffects;
+
+    importsReady = true;
+  } catch (error) {
+    importError = error instanceof Error ? error.message : 'Unknown import error';
+    console.error('Simulator worker import error:', importError, error);
+  }
+}
+
+// Start loading imports immediately
+const importPromise = initializeImports();
 
 // Track active simulations for cancellation
 const activeSimulations = new Map<string, AbortController>();
@@ -418,6 +453,23 @@ async function runSimulation(
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const message = event.data;
 
+  // Wait for imports to be ready
+  await importPromise;
+
+  if (importError) {
+    if (message.type === 'simulate') {
+      send({ type: 'error', id: message.id, error: `Worker initialization failed: ${importError}` });
+    }
+    return;
+  }
+
+  if (!importsReady) {
+    if (message.type === 'simulate') {
+      send({ type: 'error', id: message.id, error: 'Worker not ready' });
+    }
+    return;
+  }
+
   switch (message.type) {
     case 'simulate': {
       const { id, spec } = message;
@@ -430,6 +482,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : 'Unknown error';
+        console.error('Simulation error:', errorMessage);
         send({ type: 'error', id, error: errorMessage });
       } finally {
         activeSimulations.delete(id);
@@ -448,5 +501,10 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   }
 };
 
-// Signal that worker is ready
-self.postMessage({ type: 'ready' });
+// Signal that worker is ready after imports complete
+importPromise.then(() => {
+  self.postMessage({ type: 'ready' });
+}).catch((error) => {
+  console.error('Worker initialization failed:', error);
+  self.postMessage({ type: 'ready' }); // Still send ready so the hook knows worker is alive
+});
