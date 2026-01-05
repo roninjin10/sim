@@ -1,0 +1,61 @@
+# Original User Request
+
+User asked: "We need to test real simulations. Test real simulations. VITE_ALCHEMY_KEY is in .env.
+Use the real simulation. If you find bugs you need to fix bugs. I'm the maintainer of tevm so
+if you have issues ask me a question."
+
+# Journey
+
+## Discovery Phase
+1. Found all Playwright tests run with PUBLIC_SIMLINKS_MOCK=1 - only mock data tested
+2. Discovered SimulatorIsland just logged and redirected to mock CID instead of running real sim
+3. Results page used getStaticPaths() returning only mock CIDs
+
+## Architecture Clarification
+When I asked about storing results, user clarified: "The url should be the params not the output"
+- URL contains serialized SimSpec (input parameters), not simulation output
+- Results page decodes spec and re-runs simulation client-side
+
+## Implementation
+1. Modified SimulatorIsland to build SimSpec and navigate to /s/{serializedSpec}
+2. Created ResultsIsland React island component
+3. Made [cid].astro dynamic with prerender = false
+
+## Bug Hunting
+
+### Bug 1: Environment Variable
+- Tried VITE_ALCHEMY_KEY - didn't work in browser
+- WebSearch found Astro uses PUBLIC_ prefix for client-side env vars
+- Changed to PUBLIC_ALCHEMY_KEY in chains.ts
+
+### Bug 2: process is not defined
+- Tevm uses process.env internally
+- Added vite.define: { 'process.env': '{}' } polyfill in astro.config.mjs
+
+### Bug 3: Worker Ready Race Condition (the hard one!)
+Console output revealed:
+- [useSimulator] Posting message to worker - happens BEFORE
+- [Worker] Worker initialized, sending ready signal - happens AFTER
+
+Messages sent before worker finished loading dynamic imports were lost!
+
+Fix: Queue pending requests in useSimulator hook and send after 'ready' signal.
+
+### Bug 4: React Effect Dependencies
+Worker kept getting recreated because onProgress/onComplete/onError callbacks
+were in useEffect dependency array and changed every render.
+
+Fix: Store callbacks in refs, use empty dependency array.
+
+### Bug 5: Static Imports in Worker
+Static ES module imports didn't work reliably in Web Worker context.
+
+Fix: Use dynamic imports (await import('tevm')) to ensure proper loading.
+
+# Tests
+All 5 real simulation E2E tests now pass:
+- can simulate a balanceOf call to USDC
+- can copy SimLink URL
+- tabs work on real simulation results
+- displays gas used for real simulation
+- handles invalid input gracefully
