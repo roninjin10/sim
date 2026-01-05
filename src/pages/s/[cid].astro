@@ -49,9 +49,9 @@ const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
 <BaseLayout title={simulation?.title || 'Simulation Results'} chainName={chainName}>
   <main class="mx-auto max-w-6xl px-4 py-6">
     {isRealSimulation ? (
-      <!-- Real simulation - use React island -->
+      <!-- Real simulation - use React island (client:only to avoid SSR on Cloudflare Workers) -->
       <ResultsIsland
-        client:load
+        client:only="react"
         encodedSpec={cid}
         chainName={chainName}
         simLinkUrl={simLinkUrl}
