@@ -13,12 +13,14 @@
     "test:e2e:debug": "PWDEBUG=1 playwright test --headed"
   },
   "dependencies": {
+    "@astrojs/cloudflare": "^12.6.12",
     "@tailwindcss/vite": "^4.1.18",
     "astro": "^5.16.6",
     "lucide-astro": "^0.556.0",
     "tailwindcss": "^4.1.18"
   },
   "devDependencies": {
-    "@playwright/test": "^1.57.0"
+    "@playwright/test": "^1.57.0",
+    "wrangler": "^4.54.0"
   }
 }

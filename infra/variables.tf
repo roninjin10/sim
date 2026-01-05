@@ -12,17 +12,6 @@ variable "cloudflare_api_token" {
   sensitive   = true
 }
 
-variable "github_owner" {
-  description = "GitHub repository owner (username or organization)"
-  type        = string
-}
-
-variable "github_repo" {
-  description = "GitHub repository name"
-  type        = string
-  default     = "simulate"
-}
-
 variable "project_name" {
   description = "Cloudflare Pages project name"
   type        = string
@@ -30,7 +19,7 @@ variable "project_name" {
 }
 
 variable "production_branch" {
-  description = "Git branch that triggers production deployments"
+  description = "Branch name for production deployments"
   type        = string
   default     = "main"
 }

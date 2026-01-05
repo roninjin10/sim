@@ -9,10 +9,5 @@ cloudflare_account_id = "your-cloudflare-account-id"
 # Required permissions: Cloudflare Pages (Edit), Account Settings (Read)
 cloudflare_api_token = "your-cloudflare-api-token"
 
-# GitHub repository settings
-github_owner = "your-github-username-or-org"
-github_repo  = "simulate"
-
 # Project settings (optional, defaults shown)
-# project_name      = "simlinks"
-# production_branch = "main"
+# project_name = "simlinks"
