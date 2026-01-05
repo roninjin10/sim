@@ -1,0 +1,1 @@
+Read ../explorer/infra to see how to deploy to cloudflare with terraform and set up an infra/ folder to deploy our app to cloudflare with terraform
