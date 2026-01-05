@@ -1,0 +1,15 @@
+Original task: Fix failing Playwright E2E tests
+
+Context: Continuing from previous session where Tevm simulation engine was
+implemented. Tests were failing because:
+1. "example chip populates input and shows parsed panel" - textarea empty after click
+2. "empty input shows error on simulate" - error-callout not visible
+
+Root cause: React hydration timing - Playwright was clicking buttons before
+React had attached event handlers to the DOM elements.
+
+Solution: Added isHydrated state that tracks when useEffect runs, exposed via
+data-hydrated attribute, and updated tests to wait for hydration before
+interacting with the component.
+
+All 22 tests now pass.
