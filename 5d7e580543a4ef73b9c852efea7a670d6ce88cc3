@@ -1,0 +1,1 @@
+Deploy to Cloudflare - switched from GitHub integration to direct deployment via terraform apply using wrangler in local-exec provisioner
