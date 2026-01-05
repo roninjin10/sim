@@ -1,0 +1,42 @@
+---
+import { Hexagon, FileText, Info, Lock, Sun, Moon } from 'lucide-astro';
+---
+
+<header class="sticky top-0 z-50 border-b border-border-subtle bg-background/80 backdrop-blur-sm">
+  <div class="mx-auto max-w-6xl px-4 h-14 flex items-center justify-between">
+    <div class="flex items-center gap-4">
+      <a href="/sim" class="flex items-center gap-2 text-text-primary hover:text-accent transition-colors">
+        <Hexagon class="w-6 h-6 text-accent" />
+        <span class="font-semibold">Tevm</span>
+        <span class="text-text-secondary font-normal">SimLinks</span>
+      </a>
+
+      <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-border-subtle text-xs text-text-secondary">
+        <span class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span>
+        <span>Ethereum Mainnet</span>
+      </div>
+    </div>
+
+    <nav class="flex items-center gap-1">
+      <a href="#" class="flex items-center gap-1.5 px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary transition-colors rounded-md hover:bg-surface">
+        <FileText class="w-4 h-4" />
+        <span class="hidden sm:inline">Docs</span>
+      </a>
+      <a href="#" class="flex items-center gap-1.5 px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary transition-colors rounded-md hover:bg-surface">
+        <Info class="w-4 h-4" />
+        <span class="hidden sm:inline">How it works</span>
+      </a>
+      <a href="#" class="flex items-center gap-1.5 px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary transition-colors rounded-md hover:bg-surface">
+        <Lock class="w-4 h-4" />
+        <span class="hidden sm:inline">Privacy</span>
+      </a>
+      <button
+        id="theme-toggle"
+        class="p-2 text-text-secondary hover:text-text-primary transition-colors rounded-md hover:bg-surface ml-1"
+        aria-label="Toggle theme"
+      >
+        <Sun class="w-4 h-4" />
+      </button>
+    </nav>
+  </div>
+</header>
