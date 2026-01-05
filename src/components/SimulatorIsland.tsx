@@ -1,0 +1,350 @@
+/**
+ * React island component for the transaction simulator.
+ * Uses a Web Worker to run Tevm simulations off the main thread.
+ */
+
+import { useState, useCallback, useEffect } from 'react';
+import { parseInput, getInputTypeLabel, type ParsedInput } from '../lib/normalizeInput';
+import { getCurrentChain, type ChainConfig } from '../lib/chains';
+import { useSimulator } from '../lib/useSimulator';
+import type { SimSpec, SimProgress } from '../lib/simulator-types';
+import { serializeSpec } from '../lib/simulator-types';
+
+interface SimulatorIslandProps {
+  /** Mock examples for development */
+  mockExamples?: Record<string, { input: string; cid: string; parsed: Record<string, string> }>;
+  /** Whether mock mode is enabled */
+  isMock?: boolean;
+}
+
+export default function SimulatorIsland({ mockExamples = {}, isMock = false }: SimulatorIslandProps) {
+  const [input, setInput] = useState('');
+  const [parsedInput, setParsedInput] = useState<ParsedInput | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [chain, setChain] = useState<ChainConfig | null>(null);
+
+  // Get chain from hostname on mount
+  useEffect(() => {
+    setChain(getCurrentChain());
+  }, []);
+
+  // Simulator hook
+  const { simulate, isRunning, progress, error: simError, result } = useSimulator({
+    onComplete: (result) => {
+      // Navigate to results page with the spec encoded in URL
+      const encoded = serializeSpec(result.spec);
+      window.location.href = `/s/${encoded}`;
+    },
+    onError: (err) => {
+      setError(err);
+    },
+  });
+
+  // Parse input on change
+  const handleInputChange = useCallback((value: string) => {
+    setInput(value);
+    setError(null);
+
+    if (!value.trim()) {
+      setParsedInput(null);
+      return;
+    }
+
+    const parsed = parseInput(value);
+    setParsedInput(parsed);
+
+    // Check for calldata without target address
+    if (parsed.type === 'calldata' && parsed.params && !parsed.params.to) {
+      setError('Target address required. Provide a "to" address to simulate calldata.');
+    }
+  }, []);
+
+  // Handle simulate button click
+  const handleSimulate = useCallback(() => {
+    if (!input.trim()) {
+      setError('Input required. Paste a transaction hash, JSON-RPC params, or calldata.');
+      return;
+    }
+
+    if (!parsedInput) {
+      setError('Could not parse input.');
+      return;
+    }
+
+    if (parsedInput.type === 'calldata' && parsedInput.params && !parsedInput.params.to) {
+      setError('Target address required. Provide a "to" address to simulate calldata.');
+      return;
+    }
+
+    if (!chain) {
+      setError('Chain not detected.');
+      return;
+    }
+
+    // In mock mode, redirect to mock results
+    if (isMock) {
+      let targetCid = 'mockcid_swap';
+      const value = input.trim();
+      if (value.includes('approve') || value.includes('095ea7b3')) {
+        targetCid = 'mockcid_approve';
+      }
+      // Check mock examples
+      for (const [key, example] of Object.entries(mockExamples)) {
+        if (example.input === value) {
+          targetCid = example.cid;
+          break;
+        }
+      }
+      window.location.href = `/s/${targetCid}`;
+      return;
+    }
+
+    // Build simulation spec
+    const spec: SimSpec = {
+      chainId: chain.chainId,
+      rpcUrl: chain.rpcUrl,
+      inputType: parsedInput.type,
+      txHash: parsedInput.txHash,
+      rawTx: parsedInput.rawTx,
+      params: parsedInput.params,
+      createTrace: false,
+    };
+
+    // Start simulation
+    simulate(spec);
+  }, [input, parsedInput, chain, isMock, mockExamples, simulate]);
+
+  // Handle paste button
+  const handlePaste = useCallback(async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      handleInputChange(text);
+    } catch (err) {
+      console.error('Failed to read clipboard:', err);
+    }
+  }, [handleInputChange]);
+
+  // Handle clear button
+  const handleClear = useCallback(() => {
+    setInput('');
+    setParsedInput(null);
+    setError(null);
+  }, []);
+
+  // Handle example chip click
+  const handleExampleClick = useCallback((exampleKey: string) => {
+    const example = mockExamples[exampleKey];
+    if (example) {
+      handleInputChange(example.input);
+    }
+  }, [mockExamples, handleInputChange]);
+
+  // Truncate address for display
+  const truncateAddress = (addr?: string) => {
+    if (!addr || addr.length < 12) return addr || '-';
+    return addr.slice(0, 6) + '...' + addr.slice(-4);
+  };
+
+  // Get progress message
+  const getProgressMessage = (p: SimProgress): string => {
+    switch (p.status) {
+      case 'fetching_tx': return 'Fetching transaction...';
+      case 'forking': return 'Forking chain state...';
+      case 'executing': return 'Executing simulation...';
+      case 'deriving_effects': return 'Analyzing effects...';
+      case 'complete': return 'Complete!';
+      case 'error': return 'Error';
+      default: return p.message;
+    }
+  };
+
+  return (
+    <div className="rounded-xl bg-surface border border-border p-6">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-semibold text-text-primary">New simulation</h2>
+        {chain && (
+          <span className="text-xs text-text-muted">
+            {chain.name}
+          </span>
+        )}
+      </div>
+
+      {/* Input Header */}
+      <div className="flex items-center justify-between mb-2">
+        <label htmlFor="tx-input" className="text-sm font-medium text-text-secondary">
+          Paste transaction input
+        </label>
+        <button
+          onClick={handlePaste}
+          className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary bg-surface-elevated border border-border-subtle rounded-md hover:border-border transition-colors"
+        >
+          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+          <span>Paste</span>
+          <kbd className="hidden sm:inline ml-1 px-1 py-0.5 text-[10px] rounded bg-background border border-border-subtle">V</kbd>
+        </button>
+      </div>
+
+      {/* Textarea */}
+      <textarea
+        id="tx-input"
+        data-testid="tx-input"
+        value={input}
+        onChange={(e) => handleInputChange(e.target.value)}
+        className="w-full h-32 px-4 py-3 text-sm font-mono bg-background border border-border-subtle rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent resize-none scrollbar-thin"
+        placeholder={'0x... tx hash\n{ "to": "0x...", "data": "0x...", "value": "0x0" }\neth_sendTransaction params'}
+        disabled={isRunning}
+      />
+
+      {/* Example Chips */}
+      <div className="flex flex-wrap gap-2 mt-3">
+        {['swap', 'approve', 'calldata'].map((key) => (
+          <button
+            key={key}
+            data-testid={`example-chip-${key}`}
+            onClick={() => handleExampleClick(key)}
+            disabled={isRunning}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-text-secondary bg-background border border-border-subtle rounded-md hover:border-border hover:text-text-primary transition-colors disabled:opacity-50"
+          >
+            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
+            </svg>
+            <span>
+              {key === 'swap' && 'Swap (tx hash)'}
+              {key === 'approve' && 'Approve + swap'}
+              {key === 'calldata' && 'Calldata + to'}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {/* Parsed Panel */}
+      {parsedInput && (
+        <div data-testid="parsed-panel" className="mt-6 rounded-lg bg-background border border-border-subtle">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
+            <span className="text-sm font-medium text-text-secondary">
+              {getInputTypeLabel(parsedInput.type)}
+            </span>
+            <span className="flex items-center gap-1.5 px-2 py-0.5 text-xs font-medium rounded-full bg-accent/10 text-accent">
+              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              Ready
+            </span>
+          </div>
+          <div className="p-4 space-y-3 text-sm font-mono">
+            {parsedInput.type === 'txHash' && parsedInput.txHash && (
+              <div className="flex items-center justify-between">
+                <span className="text-text-muted">hash</span>
+                <span className="text-text-secondary">{truncateAddress(parsedInput.txHash)}</span>
+              </div>
+            )}
+            {parsedInput.params?.to && (
+              <div className="flex items-center justify-between">
+                <span className="text-text-muted">to</span>
+                <span className="text-text-secondary">{truncateAddress(parsedInput.params.to)}</span>
+              </div>
+            )}
+            {parsedInput.params?.data && (
+              <div className="flex items-center justify-between">
+                <span className="text-text-muted">data</span>
+                <span className="text-text-secondary">{truncateAddress(parsedInput.params.data)}</span>
+              </div>
+            )}
+            {parsedInput.params?.value !== undefined && (
+              <div className="flex items-center justify-between">
+                <span className="text-text-muted">value</span>
+                <span className="text-text-secondary">
+                  {parsedInput.params.value === 0n ? '0' : parsedInput.params.value.toString()} wei
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="px-4 py-3 border-t border-border-subtle bg-surface/50 rounded-b-lg">
+            <p className="text-xs text-text-muted flex items-center gap-1.5">
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+              </svg>
+              Runs locally (Tevm). We never send your private keys anywhere.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Progress Bar */}
+      {isRunning && progress && (
+        <div className="mt-6 rounded-lg bg-background border border-border-subtle p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-medium text-text-secondary">
+              {getProgressMessage(progress)}
+            </span>
+            <span className="text-xs text-text-muted">
+              {progress.progress ?? 0}%
+            </span>
+          </div>
+          <div className="w-full h-2 bg-surface rounded-full overflow-hidden">
+            <div
+              className="h-full bg-accent transition-all duration-300"
+              style={{ width: `${progress.progress ?? 0}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Error Callout */}
+      {(error || simError) && (
+        <div data-testid="error-callout" className="mt-4 rounded-lg bg-error-muted/20 border border-error/30 p-4">
+          <div className="flex items-start gap-3">
+            <svg className="w-5 h-5 text-error flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div>
+              <p className="text-sm font-medium text-error">
+                {error || simError}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Primary Actions */}
+      <div className="mt-6 flex items-center gap-3">
+        <button
+          data-testid="simulate-btn"
+          onClick={handleSimulate}
+          disabled={isRunning}
+          className="flex-1 flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold bg-accent hover:bg-accent-hover text-background rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {isRunning ? (
+            <>
+              <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              </svg>
+              <span>Simulating...</span>
+            </>
+          ) : (
+            <>
+              <span>Simulate locally</span>
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+              </svg>
+            </>
+          )}
+        </button>
+        <button
+          data-testid="clear-btn"
+          onClick={handleClear}
+          disabled={isRunning}
+          className="px-4 py-3 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border rounded-lg transition-colors disabled:opacity-50"
+        >
+          Clear
+        </button>
+      </div>
+      <p className="mt-3 text-xs text-center text-text-muted">
+        Creates a shareable SimLink after simulation.
+      </p>
+    </div>
+  );
+}
