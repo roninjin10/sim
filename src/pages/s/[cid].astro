@@ -25,7 +25,6 @@ import {
 } from 'lucide-astro';
 import { mockSimulations, getChainFromHost } from '../../fixtures/mock-simulations';
 import ResultsIsland from '../../components/ResultsIsland';
-import { isMockMode } from '../../lib/env';
 
 // Enable dynamic (SSR) routing for real simulations
 export const prerender = false;
@@ -33,9 +32,13 @@ export const prerender = false;
 const { cid } = Astro.params;
 
 // Check if this is a mock CID or a real encoded spec
-const isMock = isMockMode();
 const simulation = mockSimulations[cid];
 const isRealSimulation = !simulation;
+const reportJson = simulation && JSON.stringify({
+  cid: simulation.cid,
+  artifact: JSON.parse(simulation.rawArtifact),
+  result: JSON.parse(simulation.rawResult),
+}, null, 2);
 
 // Get chain from hostname
 const hostname = Astro.url.hostname;
@@ -74,19 +77,19 @@ const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
             <Circle class="w-4 h-4 text-text-muted step-pending" />
             <Loader2 class="w-4 h-4 text-accent animate-spin hidden step-loading" />
             <CheckCircle2 class="w-4 h-4 text-success hidden step-done" />
-            <span class="text-sm text-text-muted step-pending-text">Fetching chain state</span>
-            <span class="text-sm text-text-primary hidden step-active-text">Fetching chain state</span>
+            <span class="text-sm text-text-muted step-pending-text">Reading example data</span>
+            <span class="text-sm text-text-primary hidden step-active-text">Reading example data</span>
           </div>
           <div class="w-8 h-px bg-border-subtle"></div>
           <div class="flex items-center gap-2" data-step="3">
             <Circle class="w-4 h-4 text-text-muted step-pending" />
             <Loader2 class="w-4 h-4 text-accent animate-spin hidden step-loading" />
             <CheckCircle2 class="w-4 h-4 text-success hidden step-done" />
-            <span class="text-sm text-text-muted step-pending-text">Executing locally</span>
-            <span class="text-sm text-text-primary hidden step-active-text">Executing locally</span>
+            <span class="text-sm text-text-muted step-pending-text">Preparing report</span>
+            <span class="text-sm text-text-primary hidden step-active-text">Preparing report</span>
           </div>
         </div>
-        <p class="text-sm text-text-muted">RPC: Alchemy (auto-selected)</p>
+        <p class="text-sm text-text-muted">Example report with fixed data</p>
       </div>
     </div>
 
@@ -101,14 +104,14 @@ const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
           </a>
           <h1 class="text-2xl font-bold text-text-primary">{simulation.title}</h1>
           <p class="text-sm text-text-muted mt-1">
-            {chainName} &middot; Block {simulation.block.toLocaleString()} &middot; Executed locally (Tevm)
+            {chainName} &middot; Block {simulation.block.toLocaleString()} &middot; Example report
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button
             id="copy-simlink-btn"
             data-testid="copy-simlink"
-            data-url={simLinkUrl}
+            data-copy={simLinkUrl}
             class="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-accent hover:bg-accent-hover text-background rounded-lg transition-colors"
           >
             <Copy class="w-4 h-4" />
@@ -116,19 +119,33 @@ const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
           </button>
           <button
             data-testid="copy-tx-json"
+            data-copy={simulation.rawArtifact}
             class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border rounded-lg transition-colors"
           >
             <Copy class="w-4 h-4" />
             Copy tx JSON
           </button>
-          <button class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border rounded-lg transition-colors">
+          <a
+            data-testid="download-report"
+            download={`${simulation.cid}.json`}
+            href={`data:application/json;charset=utf-8,${encodeURIComponent(reportJson)}`}
+            class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border rounded-lg transition-colors"
+          >
             <Download class="w-4 h-4" />
             Download
-          </button>
-          <button class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border rounded-lg transition-colors">
+          </a>
+          <button
+            disabled
+            aria-describedby="wallet-note"
+            class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-muted border border-border-subtle rounded-lg cursor-not-allowed"
+          >
             <Wallet class="w-4 h-4" />
             Connect wallet
           </button>
+          <p id="wallet-note" class="w-full text-xs text-text-secondary">
+            Example reports use abbreviated calldata. Wallet connections are unavailable.
+          </p>
+          <p id="copy-status" role="status" class="fixed bottom-4 right-4 z-50 rounded-lg bg-surface-elevated text-sm text-text-primary shadow-lg empty:hidden px-4 py-3"></p>
         </div>
       </header>
 
@@ -147,7 +164,7 @@ const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
                 <span class="text-sm font-semibold text-error">Simulation: Reverted</span>
               </div>
             )}
-            <span class="text-xs text-text-muted">Locally verified</span>
+            <span class="text-xs text-text-muted">Example data</span>
           </div>
 
           <div class="flex items-center gap-6 text-sm">
@@ -169,13 +186,13 @@ const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
             <LinkIcon class="w-4 h-4 text-text-muted" />
             <span class="text-text-secondary">SimLink:</span>
             <code class="font-mono text-text-primary bg-background px-2 py-0.5 rounded">{simLinkUrl}</code>
-            <button class="p-1 text-text-muted hover:text-text-secondary transition-colors">
+            <button aria-label="Copy report URL" data-copy={simLinkUrl} class="p-1 text-text-muted hover:text-text-secondary transition-colors">
               <Copy class="w-3.5 h-3.5" />
             </button>
           </div>
           <div class="flex items-center gap-2 mt-2 text-xs text-text-muted">
             <ShieldCheck class="w-3.5 h-3.5" />
-            <span>Artifact digest matches locally computed digest</span>
+            <span>This link opens the same example report.</span>
           </div>
         </div>
       </div>
@@ -373,7 +390,7 @@ const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
           <div data-testid="raw-artifact" class="rounded-xl bg-surface border border-border">
             <div class="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
               <h3 class="text-sm font-semibold text-text-primary">Artifact (canonical JSON)</h3>
-              <button class="p-1.5 text-text-muted hover:text-text-secondary transition-colors">
+              <button aria-label="Copy artifact JSON" data-copy={simulation.rawArtifact} class="p-1.5 text-text-muted hover:text-text-secondary transition-colors">
                 <Copy class="w-4 h-4" />
               </button>
             </div>
@@ -383,7 +400,7 @@ const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
           <div data-testid="raw-result" class="rounded-xl bg-surface border border-border">
             <div class="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
               <h3 class="text-sm font-semibold text-text-primary">Simulation result (effects JSON)</h3>
-              <button class="p-1.5 text-text-muted hover:text-text-secondary transition-colors">
+              <button aria-label="Copy result JSON" data-copy={simulation.rawResult} class="p-1.5 text-text-muted hover:text-text-secondary transition-colors">
                 <Copy class="w-4 h-4" />
               </button>
             </div>
@@ -393,7 +410,7 @@ const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
           <div class="rounded-lg bg-accent/5 border border-accent/20 p-4">
             <p class="text-sm text-text-secondary flex items-center gap-2">
               <Info class="w-4 h-4 text-accent" />
-              Different sender address can change results. Connect wallet to re-simulate as you.
+              This example uses fixed inputs. Start a new simulation to specify a sender.
             </p>
           </div>
         </div>
@@ -456,7 +473,7 @@ const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
   simulateLoading();
 
   // Tab switching
-  const tabButtons = document.querySelectorAll('.tab-btn');
+  const tabButtons = document.querySelectorAll<HTMLButtonElement>('.tab-btn');
   const tabContents = document.querySelectorAll('.tab-content');
 
   tabButtons.forEach(btn => {
@@ -482,21 +499,20 @@ const simLinkUrl = `${Astro.url.origin}/s/${cid}`;
     });
   });
 
-  // Copy SimLink button
-  const copySimLinkBtn = document.getElementById('copy-simlink-btn');
-  copySimLinkBtn?.addEventListener('click', async () => {
-    const url = copySimLinkBtn.dataset.url;
-    if (url) {
+  const copyStatus = document.getElementById('copy-status');
+  let clearStatus: number;
+  document.querySelectorAll<HTMLButtonElement>('button[data-copy]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const text = button.dataset.copy;
+      if (!text || !copyStatus) return;
       try {
-        await navigator.clipboard.writeText(url);
-        const originalText = copySimLinkBtn.innerHTML;
-        copySimLinkBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Copied!';
-        setTimeout(() => {
-          copySimLinkBtn.innerHTML = originalText;
-        }, 2000);
-      } catch (err) {
-        console.error('Failed to copy:', err);
+        await navigator.clipboard.writeText(text);
+        copyStatus.textContent = 'Copied to clipboard';
+      } catch {
+        copyStatus.textContent = 'Copy failed. Allow clipboard access or copy the text manually.';
       }
-    }
+      window.clearTimeout(clearStatus);
+      clearStatus = window.setTimeout(() => { copyStatus.textContent = ''; }, 3000);
+    });
   });
 </script>

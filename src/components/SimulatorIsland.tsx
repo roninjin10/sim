@@ -3,10 +3,11 @@
  * Uses a Web Worker to run Tevm simulations off the main thread.
  */
 
-import { createSignal, onMount, Show, For } from 'solid-js';
+import { createMemo, createSignal, onMount, Show } from 'solid-js';
 import { parseInput, getInputTypeLabel, type ParsedInput } from '../lib/normalizeInput';
 import { getCurrentChain, type ChainConfig } from '../lib/chains';
-import type { SimSpec, SimProgress } from '../lib/simulator-types';
+import { buildSimulationSpec } from '../lib/simulationSpec';
+import type { SimProgress } from '../lib/simulator-types';
 import { serializeSpec } from '../lib/simulator-types';
 
 interface MockExample {
@@ -33,6 +34,12 @@ export default function SimulatorIsland(props: SimulatorIslandProps) {
   const [isRunning, setIsRunning] = createSignal(false);
   const [progress, setProgress] = createSignal<SimProgress | null>(null);
   const [currentExampleKey, setCurrentExampleKey] = createSignal<string | null>(null);
+  const [sender, setSender] = createSignal('');
+  const [pinned, setPinned] = createSignal(false);
+  const [block, setBlock] = createSignal('');
+  const [trace, setTrace] = createSignal(false);
+  const senderLocked = () => isMock || ['txHash', 'rawTx'].includes(parsedInput()?.type ?? '');
+  const traceLocked = () => isMock || parsedInput()?.type === 'rawTx';
   const [isHydrated, setIsHydrated] = createSignal(false);
 
   // Get chain from hostname on mount
@@ -56,7 +63,7 @@ export default function SimulatorIsland(props: SimulatorIslandProps) {
     setParsedInput(parsed);
 
     // Check for calldata without target address
-    if (parsed.type === 'calldata' && parsed.params && !parsed.params.to) {
+    if (parsed?.type === 'calldata' && parsed.params && !parsed.params.to) {
       setError('Target address required. Provide a "to" address to simulate calldata.');
     }
   };
@@ -70,7 +77,7 @@ export default function SimulatorIsland(props: SimulatorIslandProps) {
 
     const parsed = parsedInput();
     if (!parsed) {
-      setError('Could not parse input.');
+      setError('Invalid input. Enter a transaction hash, valid JSON transaction parameters, or a target address and calldata.');
       return;
     }
 
@@ -105,18 +112,17 @@ export default function SimulatorIsland(props: SimulatorIslandProps) {
       return;
     }
 
-    // Real simulation mode - build spec and navigate to results page
-    const spec: SimSpec = {
-      chainId: currentChain.chainId,
-      rpcUrl: currentChain.rpcUrl,
-      inputType: parsed.type,
-      txHash: parsed.txHash,
-      rawTx: parsed.rawTx,
-      params: parsed.params,
-    };
-
-    const encodedSpec = serializeSpec(spec);
-    window.location.href = `/s/${encodedSpec}`;
+    const result = buildSimulationSpec(parsed, currentChain, {
+      sender: sender(),
+      pinned: pinned(),
+      block: block(),
+      trace: trace(),
+    });
+    if ('error' in result) {
+      setError(result.error);
+      return;
+    }
+    window.location.href = `/s/${serializeSpec(result.spec)}`;
   };
 
   // Handle paste button
@@ -135,6 +141,10 @@ export default function SimulatorIsland(props: SimulatorIslandProps) {
     setParsedInput(null);
     setError(null);
     setCurrentExampleKey(null);
+    setSender('');
+    setPinned(false);
+    setBlock('');
+    setTrace(false);
   };
 
   // Handle example chip click
@@ -165,12 +175,12 @@ export default function SimulatorIsland(props: SimulatorIslandProps) {
   };
 
   // Get display values for parsed panel - use mock example data if available
-  const getParsedDisplay = () => {
+  const display = createMemo(() => {
     const exampleKey = currentExampleKey();
     if (exampleKey && mockExamples[exampleKey]) {
       const example = mockExamples[exampleKey];
       return {
-        to: example.parsed.to || '-',
+        to: truncateAddress(example.parsed.to),
         data: truncateAddress(example.parsed.data),
         value: example.parsed.value || '0.00 ETH',
         from: example.parsed.from || 'unknown',
@@ -186,7 +196,7 @@ export default function SimulatorIsland(props: SimulatorIslandProps) {
       value: parsed?.params?.value ? `${parsed.params.value.toString()} wei` : '0.00 ETH',
       from: parsed?.params?.from ? truncateAddress(parsed.params.from) : 'unknown',
     };
-  };
+  });
 
   return (
     <>
@@ -267,9 +277,8 @@ export default function SimulatorIsland(props: SimulatorIslandProps) {
         </div>
 
         {/* Parsed Panel */}
-        <Show when={parsedInput()}>
+        <Show when={parsedInput()?.type === 'calldata' && !parsedInput()?.params?.to ? null : parsedInput()}>
           {(parsed) => {
-            const display = getParsedDisplay();
             return (
               <div id="parsed-panel" data-testid="parsed-panel" class="mt-6 rounded-lg bg-background border border-border-subtle">
                 <div class="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
@@ -286,19 +295,19 @@ export default function SimulatorIsland(props: SimulatorIslandProps) {
                 <div class="p-4 space-y-3 text-sm font-mono">
                   <div class="flex items-center justify-between">
                     <span class="text-text-muted">to</span>
-                    <span id="parsed-to" class="text-text-secondary">{display.to}</span>
+                    <span id="parsed-to" class="text-text-secondary">{display().to}</span>
                   </div>
                   <div class="flex items-center justify-between">
                     <span class="text-text-muted">data</span>
-                    <span id="parsed-data" class="text-text-secondary">{display.data}</span>
+                    <span id="parsed-data" class="text-text-secondary">{display().data}</span>
                   </div>
                   <div class="flex items-center justify-between">
                     <span class="text-text-muted">value</span>
-                    <span id="parsed-value" class="text-text-secondary">{display.value}</span>
+                    <span id="parsed-value" class="text-text-secondary">{display().value}</span>
                   </div>
                   <div class="flex items-center justify-between">
                     <span class="text-text-muted">from</span>
-                    <span id="parsed-from" class="text-text-muted italic">{display.from}</span>
+                    <span id="parsed-from" class="text-text-muted italic">{!senderLocked() && sender().trim() ? truncateAddress(sender().trim()) : display().from}</span>
                   </div>
                 </div>
                 <div class="px-4 py-3 border-t border-border-subtle bg-surface/50 rounded-b-lg">
@@ -323,59 +332,67 @@ export default function SimulatorIsland(props: SimulatorIslandProps) {
             <span>Advanced settings</span>
           </summary>
           <div class="mt-2 p-4 rounded-lg border border-border-subtle bg-background space-y-4">
-            {/* Sender */}
+            <Show when={isMock}>
+              <p class="text-sm text-text-secondary">Example reports use fixed settings. Overrides are unavailable in mock mode.</p>
+            </Show>
             <div class="space-y-2">
-              <label class="text-xs font-medium text-text-muted uppercase tracking-wide">Sender</label>
-              <div class="flex gap-2">
-                <button class="flex items-center gap-2 px-3 py-2 text-sm font-medium bg-surface border border-border-subtle rounded-md hover:border-border transition-colors">
-                  <svg class="w-4 h-4 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                  </svg>
-                  <span class="text-text-secondary">Connect wallet</span>
-                </button>
+              <label for="sender" class="text-xs font-medium text-text-secondary uppercase tracking-wide">Sender</label>
+              <input
+                id="sender"
+                data-testid="custom-sender"
+                type="text"
+                placeholder="Custom sender address"
+                value={senderLocked() ? '' : sender()}
+                disabled={senderLocked()}
+                onInput={(e) => { setSender(e.currentTarget.value); setError(null); }}
+                class="w-full px-3 py-2 text-sm font-mono bg-surface border border-border-subtle rounded-md text-text-secondary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
+              />
+              <p class="text-xs text-text-muted">Only JSON transactions and calldata support a sender override.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="flex items-center gap-2">
                 <input
-                  type="text"
-                  placeholder="Custom sender address"
-                  class="flex-1 px-3 py-2 text-sm font-mono bg-surface border border-border-subtle rounded-md text-text-secondary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent"
+                  type="checkbox"
+                  data-testid="pin-block"
+                  disabled={isMock}
+                  checked={pinned()}
+                  onChange={(e) => { setPinned(e.currentTarget.checked); setError(null); }}
+                  class="w-4 h-4 accent-accent"
                 />
-              </div>
+                <span class="text-sm text-text-secondary">Pin to block</span>
+              </label>
+              <input
+                type="text"
+                inputmode="numeric"
+                aria-label="Block number"
+                data-testid="block-number"
+                placeholder="19,845,233"
+                disabled={isMock || !pinned()}
+                value={block()}
+                onInput={(e) => { setBlock(e.currentTarget.value); setError(null); }}
+                class="w-36 px-3 py-1.5 text-sm font-mono bg-surface border border-border-subtle rounded-md text-text-secondary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
+              />
             </div>
 
-            {/* Context */}
-            <div class="space-y-2">
-              <label class="text-xs font-medium text-text-muted uppercase tracking-wide">Context</label>
-              <div class="flex items-center gap-3">
-                <label class="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" class="w-4 h-4 rounded bg-background border-border-subtle text-accent focus:ring-accent focus:ring-offset-0" />
-                  <span class="text-sm text-text-secondary">Pin to block</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="19,845,233"
-                  class="w-32 px-3 py-1.5 text-sm font-mono bg-surface border border-border-subtle rounded-md text-text-secondary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent"
-                />
-              </div>
+            <div class="flex justify-between text-sm text-text-secondary">
+              <span>RPC source</span>
+              <span>{isMock ? 'Example data' : chain()?.rpcUrl.includes('alchemy') ? 'Alchemy' : 'Public RPC'}</span>
             </div>
-
-            {/* RPC Source */}
-            <div class="space-y-2">
-              <label class="text-xs font-medium text-text-muted uppercase tracking-wide">RPC source</label>
-              <select class="w-full px-3 py-2 text-sm bg-surface border border-border-subtle rounded-md text-text-secondary focus:outline-none focus:ring-2 focus:ring-accent">
-                <option>Auto</option>
-                <option>Alchemy</option>
-                <option>Infura</option>
-                <option>Custom</option>
-              </select>
-            </div>
-
-            {/* Performance */}
-            <div class="space-y-2">
-              <label class="text-xs font-medium text-text-muted uppercase tracking-wide">Performance</label>
-              <div class="flex rounded-md bg-surface border border-border-subtle p-1">
-                <button class="flex-1 px-3 py-1.5 text-sm font-medium rounded-md bg-accent text-background">Quick</button>
-                <button class="flex-1 px-3 py-1.5 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors">Deep trace</button>
-              </div>
-            </div>
+            <label class="flex items-center gap-2 text-sm text-text-secondary">
+              <input
+                type="checkbox"
+                data-testid="deep-trace"
+                disabled={traceLocked()}
+                checked={!traceLocked() && trace()}
+                onChange={(e) => setTrace(e.currentTarget.checked)}
+                class="w-4 h-4 accent-accent"
+              />
+              Deep trace
+            </label>
+            <Show when={parsedInput()?.type === 'rawTx'}>
+              <p class="text-xs text-text-muted">Deep traces are unavailable for signed transactions.</p>
+            </Show>
           </div>
         </details>
 
@@ -443,7 +460,7 @@ export default function SimulatorIsland(props: SimulatorIslandProps) {
       {/* Error Callout - Outside main card for visibility */}
       <Show when={error()}>
         {(err) => (
-          <div id="error-callout" data-testid="error-callout" class="mt-4 rounded-lg bg-error-muted/20 border border-error/30 p-4">
+          <div id="error-callout" role="alert" data-testid="error-callout" class="mt-4 rounded-lg bg-error-muted/20 border border-error/30 p-4">
             <div class="flex items-start gap-3">
               <svg class="w-5 h-5 text-error flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />

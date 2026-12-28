@@ -42,8 +42,8 @@ export interface ParsedInput {
 /**
  * Check if a string is a valid hex string.
  */
-function isHex(value: string): value is Hex {
-  return /^0x[0-9a-fA-F]*$/.test(value);
+function isHex(value: unknown): value is Hex {
+  return typeof value === 'string' && /^0x(?:[0-9a-fA-F]{2})*$/.test(value);
 }
 
 /**
@@ -56,8 +56,8 @@ function isTxHash(value: string): boolean {
 /**
  * Check if a string is a valid address (20 bytes = 40 hex chars + 0x).
  */
-function isAddress(value: string): value is Address {
-  return /^0x[0-9a-fA-F]{40}$/.test(value);
+export function isAddress(value: unknown): value is Address {
+  return typeof value === 'string' && /^0x[0-9a-fA-F]{40}$/.test(value);
 }
 
 /**
@@ -108,43 +108,34 @@ function tryParseJsonRpcParams(input: string): NormalizedTxParams | null {
       return null;
     }
 
-    // Must have at least 'to' or 'data'
-    if (!obj.to && !obj.data) {
-      return null;
-    }
-
+    if (obj.to === undefined && !obj.data && !obj.input) return null;
     const params: NormalizedTxParams = {};
-
-    if (obj.from && isAddress(obj.from)) {
-      params.from = obj.from as Address;
+    for (const key of ['to', 'from'] as const) {
+      const address = obj[key];
+      if (address === undefined) continue;
+      if (!isAddress(address)) return null;
+      params[key] = address;
     }
-    if (obj.to && isAddress(obj.to)) {
-      params.to = obj.to as Address;
+    for (const key of ['data', 'input'] as const) {
+      const data = obj[key];
+      if (data === undefined) continue;
+      if (!isHex(data) || (params.data && params.data !== data)) return null;
+      params.data = data;
     }
-    if (obj.data && isHex(obj.data)) {
-      params.data = obj.data as Hex;
-    }
-    if (obj.input && isHex(obj.input)) {
-      // Some formats use 'input' instead of 'data'
-      params.data = obj.input as Hex;
-    }
-    if (obj.value !== undefined) {
-      params.value = BigInt(obj.value);
-    }
-    if (obj.gas !== undefined) {
-      params.gas = BigInt(obj.gas);
-    }
-    if (obj.gasPrice !== undefined) {
-      params.gasPrice = BigInt(obj.gasPrice);
-    }
-    if (obj.maxFeePerGas !== undefined) {
-      params.maxFeePerGas = BigInt(obj.maxFeePerGas);
-    }
-    if (obj.maxPriorityFeePerGas !== undefined) {
-      params.maxPriorityFeePerGas = BigInt(obj.maxPriorityFeePerGas);
-    }
-    if (obj.nonce !== undefined) {
-      params.nonce = Number(obj.nonce);
+    for (const key of ['value', 'gas', 'gasPrice', 'maxFeePerGas', 'maxPriorityFeePerGas', 'nonce'] as const) {
+      const quantity = obj[key];
+      if (quantity === undefined) continue;
+      if (typeof quantity === 'number') {
+        if (!Number.isSafeInteger(quantity) || quantity < 0) return null;
+      } else if (typeof quantity !== 'string' || !/^(?:[0-9]+|0x[0-9a-fA-F]+)$/.test(quantity)) {
+        return null;
+      }
+      if (key === 'nonce') {
+        if (!Number.isSafeInteger(Number(quantity))) return null;
+        params.nonce = Number(quantity);
+      } else {
+        params[key] = BigInt(quantity);
+      }
     }
 
     return params;
@@ -156,7 +147,7 @@ function tryParseJsonRpcParams(input: string): NormalizedTxParams | null {
 /**
  * Parse and normalize user input into a simulation spec.
  */
-export function parseInput(input: string): ParsedInput {
+export function parseInput(input: string): ParsedInput | null {
   const trimmed = input.trim();
 
   // 1. Check for transaction hash
@@ -187,10 +178,12 @@ export function parseInput(input: string): ParsedInput {
     };
   }
 
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) return null;
+
   // 4. Check for calldata format: "to:0x... data:0x..." or just hex calldata
   // Format: "0xAddress 0xCalldata" or "to=0x... data=0x..."
   const calldataMatch = trimmed.match(
-    /(?:to[=:]?\s*)?(0x[0-9a-fA-F]{40})\s+(?:data[=:]?\s*)?(0x[0-9a-fA-F]*)/i
+    /^(?:to[=:]?\s*)?(0x[0-9a-fA-F]{40})\s+(?:data[=:]?\s*)?(0x(?:[0-9a-fA-F]{2})*)$/i
   );
   if (calldataMatch) {
     return {
@@ -214,12 +207,7 @@ export function parseInput(input: string): ParsedInput {
     };
   }
 
-  // Default: treat as potential tx hash (will error during fetch if invalid)
-  return {
-    type: 'txHash',
-    txHash: trimmed as Hex,
-    original: trimmed,
-  };
+  return null;
 }
 
 /**

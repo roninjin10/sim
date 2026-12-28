@@ -100,7 +100,10 @@ test.describe('/sim - Create/Paste Page', () => {
     await accordion.click();
 
     // Verify content is visible (sender, context, RPC options)
-    await expect(page.getByText('Connect wallet')).toBeVisible();
+    await expect(accordion).toContainText('Overrides are unavailable in mock mode');
+    await expect(page.getByTestId('custom-sender')).toBeDisabled();
+    await expect(page.getByTestId('pin-block')).toBeDisabled();
+    await expect(page.getByTestId('deep-trace')).toBeDisabled();
     await expect(page.getByText('Pin to block')).toBeVisible();
     await expect(page.getByText('RPC source')).toBeVisible();
   });
@@ -162,4 +165,22 @@ test.describe('/sim - Simulation Flow', () => {
     await expect(page.getByTestId('error-callout')).toBeVisible();
     await expect(page.getByTestId('error-callout')).toContainText('Input required');
   });
+});
+
+test('invalid input stays editable before a mock simulation', async ({ page }) => {
+  await page.goto('/sim');
+  await expect(page.getByTestId('simulator-island')).toHaveAttribute('data-hydrated', 'true');
+  const input = page.getByTestId('tx-input');
+  for (const draft of ['not a transaction', '{"to":', '{"to":"0x123"}', '{"data":"0xgg"}']) {
+    await input.fill(draft);
+    await page.getByTestId('simulate-btn').click();
+    await expect(page).toHaveURL(/\/sim$/);
+    await expect(input).toHaveValue(draft);
+    await expect(page.getByRole('alert')).toContainText('Invalid input');
+    await expect(page.getByTestId('parsed-panel')).toBeHidden();
+  }
+  await page.getByTestId('example-chip-swap').click();
+  await expect(page.getByRole('alert')).toBeHidden();
+  await page.getByTestId('simulate-btn').click();
+  await expect(page).toHaveURL(/\/s\/mockcid_swap$/);
 });

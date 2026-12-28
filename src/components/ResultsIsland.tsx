@@ -208,6 +208,21 @@ export default function ResultsIsland(props: ResultsIslandProps) {
                 </div>
               </header>
 
+              <dl data-testid="simulation-settings" class="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                <div class="lg:col-span-2">
+                  <dt class="text-text-muted">Sender</dt>
+                  <dd class="font-mono break-all">{res().spec.params?.from ?? res().fetchedTx?.from ?? 'Default sender'}</dd>
+                </div>
+                <div>
+                  <dt class="text-text-muted">Fork block</dt>
+                  <dd>{res().spec.forkBlockNumber?.toString() ?? (res().spec.inputType === 'txHash' ? 'Before transaction' : 'Latest')}</dd>
+                </div>
+                <div>
+                  <dt class="text-text-muted">RPC source and trace</dt>
+                  <dd>{res().spec.rpcUrl.includes('alchemy') ? 'Alchemy' : 'Public RPC'} &middot; {res().spec.createTrace ? 'Deep trace' : 'Quick'}</dd>
+                </div>
+              </dl>
+
               {/* Status Banner */}
               <div data-testid="status-banner" class="mt-6 rounded-xl bg-surface border border-border p-4">
                 <div class="flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-8">
@@ -468,6 +483,7 @@ export default function ResultsIsland(props: ResultsIslandProps) {
                             success: raw().success,
                             gasUsed: raw().gasUsed.toString(),
                             logsCount: raw().logs.length,
+                            trace: raw().trace,
                             error: raw().error,
                             effects: effects(),
                           },

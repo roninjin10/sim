@@ -61,7 +61,7 @@ test.describe('/s/[cid] - Results Page', () => {
 
     // Verify success status
     await expect(page.getByTestId('status-banner')).toContainText('Simulation: Success');
-    await expect(page.getByTestId('status-banner')).toContainText('Locally verified');
+    await expect(page.getByTestId('status-banner')).toContainText('Example data');
   });
 
   test('tabs work correctly', async ({ page }) => {
@@ -181,4 +181,31 @@ test.describe('Failed Simulation', () => {
     // Verify revert status
     await expect(page.getByTestId('status-banner')).toContainText('Reverted');
   });
+});
+
+test('example exports match the visible transaction and result', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/s/mockcid_swap');
+  await page.getByTestId('copy-tx-json').click();
+  await expect(page.getByRole('status')).toHaveText('Copied to clipboard');
+  const tx = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
+  expect(tx.atBlock).toBe(19845233);
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('download-report').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('mockcid_swap.json');
+  const stream = await download.createReadStream();
+  let contents = '';
+  for await (const chunk of stream) contents += chunk.toString();
+  const report = JSON.parse(contents);
+  expect(report.cid).toBe('mockcid_swap');
+  expect(report.artifact).toEqual(tx);
+  await page.getByTestId('tabs-raw').click();
+  for (const [id, data] of [['raw-artifact', tx], ['raw-result', report.result]] as const) {
+    const text = await page.getByTestId(id).locator('pre').innerText();
+    expect(JSON.parse(text)).toEqual(data);
+  }
+  const wallet = page.getByRole('button', { name: 'Connect wallet' });
+  await expect(wallet).toBeDisabled();
+  await expect(wallet).toHaveAccessibleDescription(/Wallet connections are unavailable/);
 });

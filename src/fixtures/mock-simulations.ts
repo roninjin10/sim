@@ -331,7 +331,7 @@ export const mockExamples = {
     input: JSON.stringify(
       {
         to: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
-        data: '0x095ea7b3...',
+        data: '0x095ea7b3' + 'E592427A0AEce92De3Edee1F18E0157C05861564'.padStart(64, '0') + 'f'.repeat(64),
         value: '0x0',
       },
       null,
@@ -347,10 +347,10 @@ export const mockExamples = {
   },
   calldata: {
     label: 'Calldata + to',
-    input: '0xdeadbeef1234567890',
+    input: '0xE592427A0AEce92De3Edee1F18E0157C05861564 0xdeadbeef1234567890',
     cid: 'mockcid_swap',
     parsed: {
-      to: '',
+      to: '0xE592427A0AEce92De3Edee1F18E0157C05861564',
       data: '0xdeadbeef1234567890',
       value: '0.00 ETH',
       from: 'unknown',
